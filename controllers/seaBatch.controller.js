@@ -7,7 +7,20 @@ import { storeNotificationsForUsers } from "../lib/notificationService.js";
 
 export const createSeaBatch = async (req, res) => {
     try {
-        const { productId, deliveryPaperNumber, supplierName, totalQuantity, quantityTypes, itemName } = req.body;
+        const {
+            productId,
+            deliveryPaperNumber,
+            supplierName,
+            totalQuantity,
+            quantityTypes,
+            itemName,
+            cbmCaluculationType,
+            length,
+            width,
+            height,
+            totalCBM,
+            weight
+        } = req.body;
 
         console.log(quantityTypes);
 
@@ -28,6 +41,43 @@ export const createSeaBatch = async (req, res) => {
                 success: false,
                 message: "All fields are required"
             });
+        }
+
+        let calculatedCBM = 0;
+
+        if (cbmCaluculationType) {
+            if (cbmCaluculationType === 'manual') {
+                if (totalCBM != null && totalCBM !== "") {
+                    if (Number(totalCBM) < 0) {
+                        return res.status(400).json({
+                            success: false,
+                            message: "Valid total CBM is required for manual entry"
+                        });
+                    }
+                    calculatedCBM = Number(totalCBM);
+                }
+            } else if (cbmCaluculationType === 'identical' || cbmCaluculationType === 'non-identical') {
+                if (!length || !width || !height) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Length, width, and height are required to calculate CBM"
+                    });
+                }
+                calculatedCBM = SeaBatch.calculateCBM(
+                    Number(length),
+                    Number(width),
+                    Number(height),
+                    Number(totalQuantity),
+                    cbmCaluculationType
+                );
+            } else {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid CBM calculation type"
+                });
+            }
+        } else if (totalCBM != null && totalCBM !== "") {
+            calculatedCBM = Math.max(0, Number(totalCBM));
         }
 
         const productDetails = await SavedCode.findById(productId).lean();
@@ -85,15 +135,21 @@ export const createSeaBatch = async (req, res) => {
             deliveryPaperNumber,
             supplierName,
             itemName,
-            totalQuantity,
+            totalQuantity: Number(totalQuantity),
             createdBy: req.user._id,
             branchId: req.user.branchId,
-            availableQuantity: totalQuantity,
+            availableQuantity: Number(totalQuantity),
             companyCode: productDetails.companyCode,
             productCode: productDetails.productCode,
             deliveryPaperImages: deliveryPaperImage,
             productImages,
-            quantityTypes: formatedQuantityTypes
+            quantityTypes: formatedQuantityTypes,
+            cbmCaluculationType: cbmCaluculationType || null,
+            length: length ? Number(length) : null,
+            width: width ? Number(width) : null,
+            height: height ? Number(height) : null,
+            weight: weight ? Number(weight) : 0,
+            totalCBM: calculatedCBM
         });
 
         await newSeaBatch.save();
@@ -117,6 +173,8 @@ export const createSeaBatch = async (req, res) => {
                 productCode: productDetails.productCode,
                 quantity: totalQuantity,
                 quantityTypes: formatedQuantityTypes,
+                totalCBM: calculatedCBM,
+                weight: weight ? Number(weight) : 0
             },
         });
 
@@ -225,7 +283,9 @@ export const getBatchDetails = async (req, res) => {
             });
         }
 
-        const seaBatchDetails = await SeaBatch.findOne({ seaBatchNumber, branchId }).select('availableQuantity totalQuantity seaBatchNumber').lean();
+        const seaBatchDetails = await SeaBatch.findOne({ seaBatchNumber, branchId })
+            .select('availableQuantity totalQuantity seaBatchNumber cbmCaluculationType length width height weight totalCBM itemName deliveryPaperNumber supplierName')
+            .lean();
 
         if (!seaBatchDetails) {
             return res.status(404).json({
@@ -419,7 +479,10 @@ export const getSeaBatchesByBranch = async (req, res) => {
                         }
                     },
                     totalCBM: {
-                        $sum: "$assignments.totalCBM"
+                        $ifNull: [
+                            "$totalCBM",
+                            { $sum: "$assignments.totalCBM" }
+                        ]
                     }
                 }
             },
@@ -465,6 +528,12 @@ export const updateSeaBatch = async (req, res) => {
             totalCBM,
             itemName,
             seaContainers,
+            voyageNumbers,
+            cbmCaluculationType,
+            length,
+            width,
+            height,
+            weight
         } = req.body;
 
         console.log(deliveryPaperNumber, supplierName, totalCBM, itemName, seaContainers, voyageNumbers);
@@ -499,10 +568,6 @@ export const updateSeaBatch = async (req, res) => {
             updateData.supplierName = supplierName;
         }
 
-        if (totalCBM !== undefined) {
-            updateData.totalCBM = parseFloat(totalCBM);
-        }
-
         if (itemName !== undefined) {
             updateData.itemName = itemName;
         }
@@ -513,6 +578,47 @@ export const updateSeaBatch = async (req, res) => {
 
         if (voyageNumbers !== undefined) {
             updateData.voyageNumbers = voyageNumbers;
+        }
+
+        if (cbmCaluculationType !== undefined) {
+            updateData.cbmCaluculationType = cbmCaluculationType;
+        }
+
+        if (length !== undefined) {
+            updateData.length = length !== null && length !== '' ? parseFloat(length) : null;
+        }
+
+        if (width !== undefined) {
+            updateData.width = width !== null && width !== '' ? parseFloat(width) : null;
+        }
+
+        if (height !== undefined) {
+            updateData.height = height !== null && height !== '' ? parseFloat(height) : null;
+        }
+
+        if (weight !== undefined) {
+            updateData.weight = weight !== null && weight !== '' ? parseFloat(weight) : 0;
+        }
+
+        const calcType = cbmCaluculationType !== undefined ? cbmCaluculationType : existingSeaBatch.cbmCaluculationType;
+
+        if (calcType === 'manual') {
+            if (totalCBM !== undefined && totalCBM !== null && totalCBM !== '') {
+                updateData.totalCBM = parseFloat(totalCBM);
+            }
+        } else if (calcType === 'identical' || calcType === 'non-identical') {
+            const l = length !== undefined ? parseFloat(length) : existingSeaBatch.length;
+            const w = width !== undefined ? parseFloat(width) : existingSeaBatch.width;
+            const h = height !== undefined ? parseFloat(height) : existingSeaBatch.height;
+            const qty = existingSeaBatch.totalQuantity;
+
+            if (totalCBM !== undefined && totalCBM !== null && totalCBM !== '') {
+                updateData.totalCBM = parseFloat(totalCBM);
+            } else if (l && w && h) {
+                updateData.totalCBM = SeaBatch.calculateCBM(l, w, h, qty, calcType);
+            }
+        } else if (totalCBM !== undefined && totalCBM !== null && totalCBM !== '') {
+            updateData.totalCBM = parseFloat(totalCBM);
         }
 
         // Update the sea batch

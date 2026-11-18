@@ -53,6 +53,41 @@ const seaBatchSchema = mongoose.Schema({
         type: [quantityTypeSchema],
         required: true,
     },
+    cbmCaluculationType: {
+        type: String,
+        enum: ["identical", "non-identical", "manual"],
+        default: null
+    },
+    length: {
+        type: Number,
+        required: function () {
+            return !!this.cbmCaluculationType && this.cbmCaluculationType !== 'manual';
+        },
+        min: 0
+    },
+    width: {
+        type: Number,
+        required: function () {
+            return !!this.cbmCaluculationType && this.cbmCaluculationType !== 'manual';
+        },
+        min: 0
+    },
+    height: {
+        type: Number,
+        required: function () {
+            return !!this.cbmCaluculationType && this.cbmCaluculationType !== 'manual';
+        },
+        min: 0
+    },
+    weight: {
+        type: Number,
+        default: 0
+    },
+    totalCBM: {
+        type: Number,
+        default: 0,
+        min: 0
+    },
     availableQuantity: {
         type: Number,
         min: 0,
@@ -113,6 +148,16 @@ seaBatchSchema.methods.updateQuantityAfterLoad = function (quantity) {
     return this.save();
 
 }
+
+seaBatchSchema.statics.calculateCBM = function (length, width, height, quantity, type) {
+    if (type === 'identical') {
+        return (length * width * height * quantity) / 1000000;
+    } else if (type === 'non-identical') {
+        return (length * width * height) / 1000000;
+    }
+
+    return 0;
+};
 
 const SeaBatch = mongoose.model("SeaBatch", seaBatchSchema);
 
