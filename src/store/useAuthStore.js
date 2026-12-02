@@ -9,13 +9,50 @@ export const useAuthStore = create((set, get) => ({
     authUser: null,
     activeRole: null,
     switchingToRole: null,
+    modules: [],
+    permissions: {},
+    routePermissions: [],
+    defaultPath: null,
+    isLoadingAccess: false,
+    can: (code, action = "view") => {
+        const permission = get().permissions[code];
+        return Boolean(permission?.enabled && permission?.[action]);
+    },
     setActiveRole: (role) => set({ activeRole: role }),
     setSwitchingToRole: (role) => set({ switchingToRole: role }),
+    loadAllowedNavigation: async () => {
+        try {
+            set({ isLoadingAccess: true });
+            const res = await axiosInstance.get("/auth/check-allowed");
+            const modules = res.data?.modules || [];
+            const routePermissions = modules.flatMap((module) =>
+                (module.childs || []).flatMap((menu) => [menu, ...(menu.childs || [])])
+            );
+            const permissions = Object.fromEntries(
+                routePermissions.map((item) => [item.code, item.permissions || {}])
+            );
+            set({
+                authUser: res.data?.user || get().authUser,
+                activeRole: res.data?.user?.privilege?.code || null,
+                modules,
+                permissions,
+                routePermissions,
+                defaultPath: modules[0]?.childs?.[0]?.path || null,
+            });
+            return res.data;
+        } catch (error) {
+            console.error("Error loading allowed navigation", error);
+            set({ modules: [], permissions: {}, routePermissions: [], defaultPath: null });
+            return null;
+        } finally {
+            set({ isLoadingAccess: false });
+        }
+    },
     
     switchBranch: async (branchId) => {
         try {
             set({ isCheckingAuth: true });
-            const response = await axiosInstance.put(`/switch-branch/${branchId}`);
+            await axiosInstance.put(`/switch-branch/${branchId}`);
             
             // Re-fetch auth context after branch switch
             await get().checkAuth();
@@ -51,18 +88,12 @@ export const useAuthStore = create((set, get) => ({
             const res = await axiosInstance.get("/auth/check");
 
             set({ authUser: res.data })
-
-            const roles = res.data?.adminRoles?.length > 0 ? res.data.adminRoles : res.data?.role;
-            if (Array.isArray(roles) && roles.length > 0) {
-                set({ activeRole: roles[0] });
-            } else if (typeof roles === 'string') {
-                set({ activeRole: roles });
-            }
+            await get().loadAllowedNavigation();
 
             get().connectSocket();
 
         } catch (error) {
-            set({ authUser: null })
+            set({ authUser: null, activeRole: null, modules: [], permissions: {}, routePermissions: [], defaultPath: null })
             console.log("Error in checkAuth", error);
 
         } finally {
@@ -75,13 +106,7 @@ export const useAuthStore = create((set, get) => ({
         try {
             const res = await axiosInstance.post("/auth/adminlogin", data);
             set({ authUser: res.data });
-            
-            const roles = res.data?.adminRoles?.length > 0 ? res.data.adminRoles : res.data?.role;
-            if (Array.isArray(roles) && roles.length > 0) {
-                set({ activeRole: roles[0] });
-            } else if (typeof roles === 'string') {
-                set({ activeRole: roles });
-            }
+            await get().loadAllowedNavigation();
 
             toast.success("Admin login successful");
 
@@ -101,7 +126,7 @@ export const useAuthStore = create((set, get) => ({
     logout: async () => {
         try {
             await axiosInstance.post("/auth/logout");
-            set({ authUser: null, activeRole: null });
+            set({ authUser: null, activeRole: null, modules: [], permissions: {}, routePermissions: [], defaultPath: null });
             toast.success("Logged out successfully")
             get().disconnectSocket();
         } catch (error) {

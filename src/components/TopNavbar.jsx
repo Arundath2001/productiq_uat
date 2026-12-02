@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+/* eslint-disable react/prop-types */
+import { useState } from "react";
 import { useAuthStore } from "../store/useAuthStore.js";
 import { Menu, Bell, ChevronDown, Check } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -19,9 +20,7 @@ const TopNavbar = ({ isCollapsed, setIsCollapsed }) => {
     { id: 6, title: "New Branch Added", message: "A new branch 'Abu Dhabi HQ' has been registered.", time: "2d ago", isRead: true },
   ];
 
-  const userRoles = Array.isArray(authUser?.adminRoles) && authUser.adminRoles.length > 0
-    ? authUser.adminRoles
-    : [authUser?.adminRoles || authUser?.role].filter(Boolean);
+  const userRoles = [authUser?.privilege?.code || activeRole].filter(Boolean);
     
   const branchName = authUser?.branchName || "Main Branch";
   

@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Users } from "lucide-react";
 import BranchAdminForm from "../../components/BranchAdminForm";
-import { useBranch } from "../../store/useBranchStore";
 import { axiosInstance } from "../../lib/axios";
 import toast from "react-hot-toast";
 import { Loader, PencilIcon, Trash2Icon } from "lucide-react";
@@ -9,6 +8,7 @@ import { Loader, PencilIcon, Trash2Icon } from "lucide-react";
 const AdminManagement = () => {
   const [showAdminForm, setShowAdminForm] = useState(false);
   const [admins, setAdmins] = useState([]);
+  const [privileges, setPrivileges] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const fetchAdmins = async () => {
@@ -26,7 +26,20 @@ const AdminManagement = () => {
 
   useEffect(() => {
     fetchAdmins();
+    axiosInstance.get("/privilege")
+      .then((response) => setPrivileges(response.data?.data || []))
+      .catch(() => toast.error("Unable to load privileges"));
   }, []);
+
+  const assignPrivilege = async (userId, privilegeId) => {
+    try {
+      await axiosInstance.put(`/privilege/assign/${userId}`, { privilegeId });
+      await fetchAdmins();
+      toast.success("Privilege assigned");
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Unable to assign privilege");
+    }
+  };
 
   return (
     <div className="flex flex-col h-full">
@@ -65,6 +78,7 @@ const AdminManagement = () => {
                 <tr className="border-b border-gray-200">
                   <th className="pb-3 text-sm font-semibold text-gray-600">Admin Name</th>
                   <th className="pb-3 text-sm font-semibold text-gray-600">Roles</th>
+                  <th className="pb-3 text-sm font-semibold text-gray-600">Privilege</th>
                   <th className="pb-3 text-sm font-semibold text-gray-600">Access</th>
                   <th className="pb-3 text-sm font-semibold text-gray-600">Actions</th>
                 </tr>
@@ -74,6 +88,18 @@ const AdminManagement = () => {
                   <tr key={admin._id} className="border-b border-gray-100">
                     <td className="py-3 font-medium text-gray-900">{admin.username}</td>
                     <td className="py-3 text-sm text-gray-600">{admin.adminRoles.join(", ")}</td>
+                    <td className="py-3 pr-3 text-sm text-gray-600">
+                      <select
+                        value={admin.privilege?._id || ""}
+                        onChange={(event) => assignPrivilege(admin._id, event.target.value)}
+                        className="rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm"
+                      >
+                        <option value="">Select privilege</option>
+                        {privileges.map((privilege) => (
+                          <option key={privilege._id} value={privilege._id}>{privilege.name}</option>
+                        ))}
+                      </select>
+                    </td>
                     <td className="py-3 text-sm text-gray-600">
                       {admin.accessibleBranches?.length || 1} Branches
                     </td>

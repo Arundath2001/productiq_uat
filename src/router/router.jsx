@@ -34,6 +34,7 @@ import AdminManagement from "../pages/superadmin/AdminManagement";
 import AdminDashboard from "../pages/AdminDashboard";
 import Airlines from "../pages/Airlines";
 import Airports from "../pages/Airports";
+import Rules from "../pages/superadmin/Rules";
 
 const router = createBrowserRouter([
   {
@@ -299,6 +300,14 @@ const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <Airlines />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "rules",
+        element: (
+          <ProtectedRoute permissionCode="rules">
+            <Rules />
           </ProtectedRoute>
         ),
       },

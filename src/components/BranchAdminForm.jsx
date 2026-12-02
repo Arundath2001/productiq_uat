@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from "react";
-import { X, Loader } from "lucide-react";
+/* eslint-disable react/prop-types */
+import { useState, useEffect } from "react";
+import { X } from "lucide-react";
 import Tooltip from "./Tooltip";
 import InputLine from "./InputLine";
 import CheckDropdown from "./CheckDropdown";
@@ -12,11 +13,13 @@ import toast from "react-hot-toast";
 const BranchAdminForm = ({ setShowAdminForm, branchName, branchId, isSuperAdminView, onSuccess }) => {
   const { addBranchAdmin, isLoading: storeLoading, getBranchAdmin, getBranches, branchDetails } = useBranch();
   const [loading, setLoading] = useState(false);
+  const [privileges, setPrivileges] = useState([]);
 
   const [formData, setFormData] = useState({
     username: "",
     password: "",
     adminRoles: [],
+    privilege: "",
     accessibleBranches: [],
     primaryBranch: branchId || ""
   });
@@ -25,6 +28,13 @@ const BranchAdminForm = ({ setShowAdminForm, branchName, branchId, isSuperAdminV
     if (isSuperAdminView && (!branchDetails || branchDetails.length === 0)) {
       getBranches();
     }
+  }, [isSuperAdminView, branchDetails, getBranches]);
+
+  useEffect(() => {
+    if (!isSuperAdminView) return;
+    axiosInstance.get("/privilege")
+      .then((response) => setPrivileges(response.data?.data || []))
+      .catch(() => toast.error("Unable to load privileges"));
   }, [isSuperAdminView]);
 
   const handleCloseAdminForm = () => {
@@ -57,6 +67,11 @@ const BranchAdminForm = ({ setShowAdminForm, branchName, branchId, isSuperAdminV
     try {
       setLoading(true);
       if (isSuperAdminView) {
+        if (!formData.privilege) {
+          toast.error("Please select a privilege");
+          setLoading(false);
+          return;
+        }
         if (formData.accessibleBranches.length === 0) {
           toast.error("Please select at least one branch");
           setLoading(false);
@@ -115,6 +130,22 @@ const BranchAdminForm = ({ setShowAdminForm, branchName, branchId, isSuperAdminV
           value={formData.adminRoles}
           onSelectionChange={handleRoleChange}
         />
+        {isSuperAdminView && (
+          <label className="flex flex-col gap-1 text-sm text-gray-700">
+            Privilege
+            <select
+              value={formData.privilege}
+              onChange={handleInputChange("privilege")}
+              required
+              className="rounded-lg border border-gray-300 bg-white px-3 py-2.5"
+            >
+              <option value="">Select privilege</option>
+              {privileges.map((privilege) => (
+                <option key={privilege._id} value={privilege._id}>{privilege.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
         
         {isSuperAdminView && (
           <CheckDropdown
