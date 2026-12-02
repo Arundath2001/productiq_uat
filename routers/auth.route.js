@@ -32,6 +32,7 @@ import {
     switchBranch
 } from "../controllers/auth.controller.js";
 import { protectRoute } from "../middleware/auth.middleware.js";
+import { allowed } from "../controllers/privilege.controller.js";
 
 const router = express.Router();
 
@@ -46,6 +47,7 @@ router.post("/adminlogin", adminLogin);
 router.post("/logout", protectRoute, logout);
 // router.get("/companycode", protectRoute, getCompnayCode);
 router.get("/check", protectRoute, checkAuth);
+router.get("/check-allowed", protectRoute, allowed);
 router.get('/usersdata', protectRoute, getUserData);
 router.get('/:branchId/getEmployee', protectRoute, getEmployee);
 router.delete('/delete/:userId', protectRoute, deleteUser);

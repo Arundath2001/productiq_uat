@@ -1,4 +1,5 @@
 import User from "../models/user.model.js";
+import Privilege from "../models/privilege.model.js";
 import crypto from "crypto";
 import nodemailer from 'nodemailer';
 import bcrypt from "bcryptjs";
@@ -1521,6 +1522,7 @@ export const checkAuth = (req, res) => {
             phoneNumber: req.user.phoneNumber,
             email: req.user.email,
             adminRoles: req.user.adminRoles,
+            privilege: req.user.privilege,
             approvalStatus: req.user.approvalStatus,
             rejectionMessage: req.user.rejectionMessage,
             branchId: req.user.branchId?._id,
@@ -2163,7 +2165,7 @@ export const resubmitRejectedClient = async (req, res) => {
 
 export const createAdmin = async (req, res) => {
     try {
-        const { username, password, adminRoles, accessibleBranches, branchId } = req.body;
+        const { username, password, adminRoles, accessibleBranches, branchId, privilege } = req.body;
 
         if (!username || !password || !adminRoles || !branchId) {
             return res.status(400).json({ message: "Username, password, roles, and a primary branch are required" });
@@ -2178,6 +2180,10 @@ export const createAdmin = async (req, res) => {
             return res.status(400).json({ message: "Username already exists" });
         }
 
+        if (privilege && !(await Privilege.exists({ _id: privilege, status: 0 }))) {
+            return res.status(400).json({ message: "Invalid privilege selected" });
+        }
+
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
 
@@ -2185,6 +2191,7 @@ export const createAdmin = async (req, res) => {
             username,
             password: hashedPassword,
             adminRoles,
+            privilege: privilege || null,
             role: 'admin',
             branchId,
             accessibleBranches: accessibleBranches || [branchId],

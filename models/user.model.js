@@ -29,11 +29,16 @@ const userSchema = mongoose.Schema({
         default: [],
         validate: {
             validator: function (roles) {
-                const validAdminRoles = ['bl', 'invoice', 'approve', "superadmin", "air_cargo_admin", "ship_cargo_admin"];
+                const validAdminRoles = ['bl', 'invoice', 'approve', 'shipment', "superadmin", "air_cargo_admin", "ship_cargo_admin"];
                 return roles.every(role => validAdminRoles.includes(role));
             },
             message: 'Invalid admin role specified'
         }
+    },
+    privilege: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Privilege",
+        default: null
     },
     position: {
         type: String,
@@ -176,6 +181,13 @@ userSchema.index({ adminRoles: 1 });
 userSchema.index({ approvalStatus: 1 });
 userSchema.index({ countryCode: 1 });
 userSchema.index({ branchId: 1 });
+
+userSchema.pre("save", async function () {
+    if (this.privilege || !Array.isArray(this.adminRoles) || !this.adminRoles.length) return;
+    const Privilege = mongoose.model("Privilege");
+    const privilege = await Privilege.findOne({ code: this.adminRoles[0], status: 0 }).select("_id").lean();
+    if (privilege) this.privilege = privilege._id;
+});
 
 userSchema.virtual('needsApproval').get(function () {
     return this.role === 'client' && this.approvalStatus === 'pending';

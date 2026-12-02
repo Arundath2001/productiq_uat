@@ -432,6 +432,7 @@ export const getAllAdmins = async (req, res) => {
     try {
         const admins = await User.find({ role: 'admin' })
             .select('-password')
+            .populate('privilege', 'name code superAdmin')
             .populate('accessibleBranches', 'branchName')
             .populate('branchId', 'branchName')
             .sort({ createdAt: -1 });

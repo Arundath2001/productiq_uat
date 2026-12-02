@@ -34,6 +34,9 @@ import { setupVoyageAutomation } from "./controllers/voyage.controller.js";
 import compression from "compression";
 import userActivityRoutes from "./routers/userActivity.route.js";
 import { auditSuccessfulMutation } from "./middleware/activity.middleware.js";
+import privilegeRoutes from "./routers/privilege.route.js";
+import moduleRoutes from "./routers/module.route.js";
+import { seedPrivilegeSetup } from "./services/privilegeSeed.service.js";
 
 dotenv.config();
 
@@ -43,6 +46,7 @@ const __dirname = path.resolve();
 
 const allowedOrigins = [
   "http://localhost:5173",
+  "http://localhost:5174",
   "https://aswaqforwarder.com",
   "https://uat.aswaqforwarder.com",
   "https://productiq-web.onrender.com",
@@ -106,6 +110,8 @@ app.use("/api/product-type", productTypeRoutes);
 app.use("/api/user-activity", userActivityRoutes);
 app.use("/api/airline", airlineRoutes);
 app.use("/api/airport", airportRoutes);
+app.use("/api/privilege", privilegeRoutes);
+app.use("/api/module", moduleRoutes);
 
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
@@ -117,14 +123,20 @@ if (process.env.NODE_ENV === 'production') {
   })
 }
 
-console.log('Initializing voyage automation...');
-setupVoyageAutomation(io);
+const startServer = async () => {
+  await connectDb();
+  await seedPrivilegeSetup();
 
-server.listen(port, () => {
-  connectDb();
-  console.log(`Server started at http://localhost:${port}`);
-  console.log("Voyage automation is active");
-})
+  console.log('Initializing voyage automation...');
+  setupVoyageAutomation(io);
+
+  server.listen(port, () => {
+    console.log(`Server started at http://localhost:${port}`);
+    console.log("Voyage automation is active");
+  });
+};
+
+startServer();
 
 server.keepAliveTimeout = 65000;
 server.headersTimeout = 66000;
