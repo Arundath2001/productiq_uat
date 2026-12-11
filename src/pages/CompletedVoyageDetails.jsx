@@ -1,19 +1,26 @@
-import React, { useEffect, useState } from "react";
+import { useVoyageOptions } from "../hooks/useVoyageOptions";
+import { useEffect, useState } from "react";
 import PageHeader from "../components/PageHeader";
-import { useNavigate, useParams } from "react-router-dom";
-import { useVoyageStore } from "../store/useVoyageStore.js";
-import { Image, Loader } from "lucide-react";
-import images from "../lib/images.js";
+import { useParams } from "react-router-dom";
+import { Image, Search } from "lucide-react";
 import ImagePreview from "../components/ImagePreview.jsx";
+import { useVoyagesV2 } from "../store/useVoyagesV2.js";
+import TwdTable from "../components/TwdTable";
 
 const CompletedVoyageDetails = () => {
   const { voyageId, companyCode } = useParams();
 
   const {
-    completedCompanyDetails,
-    isCompletedCompanyDetailsLoading,
-    getCompletedCompanyDetailsByVoyage,
-  } = useVoyageStore();
+    getProductDetails,
+    products,
+    productLoading,
+    productError,
+    paginationData,
+    currentVoyageInfo,
+    companyInfo,
+    totalCompanyWeight,
+    resetProducts,
+  } = useVoyagesV2();
 
   const [showImagePreview, setShowImagePreview] = useState(false);
   const [selectedImage, setSelectedImage] = useState(null);
@@ -21,33 +28,27 @@ const CompletedVoyageDetails = () => {
   const [selectedQuantityNumber, setSelectedQuantityNumber] = useState(null);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [error, setError] = useState(null);
 
-  const navigate = useNavigate();
+  const [tableQuery, setTableQuery] = useState({ page: 1, limit: 25, query: {} });
+  const optionState = useVoyageOptions(`/options/product-code?voyageId=${encodeURIComponent(voyageId)}&companyCode=${encodeURIComponent(companyCode)}`, "completed");
+
+  useEffect(() => { resetProducts(); }, [voyageId, companyCode, resetProducts]);
 
   useEffect(() => {
     if (voyageId && companyCode) {
-      getCompletedCompanyDetailsByVoyage(voyageId, companyCode).catch(() => {
-        setError("Company details not found or no data available.");
-      });
+
+      getProductDetails(
+        voyageId,
+        companyCode,
+        "completed",
+        tableQuery.page,
+        false,
+        searchQuery,
+        tableQuery.limit,
+        tableQuery.query
+      );
     }
-  }, [voyageId, companyCode, getCompletedCompanyDetailsByVoyage]);
-
-  if (isCompletedCompanyDetailsLoading) {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <Loader className="size-15 animate-spin" />
-      </div>
-    );
-  }
-
-  if (!completedCompanyDetails) {
-    return (
-      <div>{error || "Company details not found or no data available."}</div>
-    );
-  }
+  }, [voyageId, companyCode, searchQuery, tableQuery, getProductDetails]);
 
   const handleShowImagePreview = (product) => {
     const imageData = product.image || product.images;
@@ -58,148 +59,55 @@ const CompletedVoyageDetails = () => {
     setShowImagePreview(true);
   };
 
-  const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    return `${String(date.getDate()).padStart(2, "0")}-${String(
-      date.getMonth() + 1
-    ).padStart(2, "0")}-${date.getFullYear()}`;
-  };
-
-  const filteredData = completedCompanyDetails.items.filter((data) => {
-    const matchesSearch = data.productCode
-      .toLowerCase()
-      .includes(searchQuery.toLowerCase());
-
-    const uploadedDate = new Date(data.uploadedDate);
-    const isWithinDateRange =
-      (!startDate || uploadedDate >= new Date(startDate)) &&
-      (!endDate || uploadedDate <= new Date(endDate));
-
-    return matchesSearch && isWithinDateRange;
-  });
-
   return (
     <div>
       <PageHeader
-        mainHead={`${completedCompanyDetails.voyageInfo.voyageName || ""} - ${
-          completedCompanyDetails.companyCode || "Company"
-        } (Completed)`}
-        subText={`${filteredData.length} Products`}
-        weight={
-          filteredData.length > 0 ? completedCompanyDetails.totalWeight : null
-        }
-        searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
-        showDateFilter={true}
-        startDate={startDate}
-        setStartDate={setStartDate}
-        endDate={endDate}
-        setEndDate={setEndDate}
-        placeholder="Search by productcode"
-        showBackButton={true}
-        onBack={() => navigate(`/completed-voyage/${voyageId}/companies`)}
+        mainHead={`Voyage: ${currentVoyageInfo?.voyageNumber || ""} - ${companyInfo?.companyCode || "Company"
+          } (Completed)`}
+        subText={`${paginationData.totalItems} Products`}
+        weight={totalCompanyWeight}
+        showSearch={false}
       />
 
-      <div className="mt-5 overflow-x-auto">
-        <table className="min-w-full table-auto border-separate border-spacing-y-2">
-          <thead className="bg-white">
-            <tr>
-              <th className="py-3 px-5 text-left text-xs font-semibold text-gray-600">
-                #
-              </th>
-              <th className="py-3 px-5 text-left text-xs font-semibold text-gray-600">
-                Product Code
-              </th>
-              <th className="py-3 px-5 text-left text-xs font-semibold text-gray-600">
-                QTY No
-              </th>
-              <th className="py-3 px-5 text-left text-xs font-semibold text-gray-600">
-                Tracking Number
-              </th>
-              <th className="py-3 px-5 text-left text-xs font-semibold text-gray-600">
-                Client Company
-              </th>
-              <th className="py-3 px-5 text-left text-xs font-semibold text-gray-600">
-                Weight
-              </th>
-              <th className="py-3 px-5 text-left text-xs font-semibold text-gray-600">
-                Amount
-              </th>
-              <th className="py-3 px-5 text-left text-xs font-semibold text-gray-600">
-                Sent Date
-              </th>
-              <th className="py-3 px-5 text-left text-xs font-semibold text-gray-600">
-                Created By
-              </th>
-              <th className="py-3 px-5 text-left text-xs font-semibold text-gray-600">
-                Image
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredData.length > 0 ? (
-              filteredData.map((data, index) => (
-                <tr
-                  key={data._id}
-                  className="bg-white rounded-xl overflow-hidden"
-                >
-                  <td className="py-3 px-5 text-sm text-black">{index + 1}</td>
-                  <td className="py-3 px-5 text-sm text-black">
-                    {data.productCode}
-                  </td>
-                  <td className="py-3 px-5 text-sm text-black">
-                    {data.sequenceNumber}
-                  </td>
-                  <td className="py-3 px-5 text-sm text-black">
-                    {data.trackingNumber}
-                  </td>
-                  <td className="py-3 px-5 text-sm text-black">
-                    {data.clientCompany}
-                  </td>
-                  <td className="py-3 px-5 text-sm text-black">
-                    {data.weight}
-                  </td>
-                  <td className="py-3 px-5 text-sm text-black">
-                    {data?.amount}
-                  </td>
-                  <td className="py-3 px-5 text-sm text-black">
-                    {formatDate(data.uploadedDate)}
-                  </td>
-                  <td className="py-3 px-5 text-sm text-black">
-                    {data.uploadedBy.username}
-                  </td>
-                  <td className="py-3 px-5 text-sm text-black">
-                    <button
-                      onClick={() => handleShowImagePreview(data)}
-                      className="cursor-pointer"
-                    >
-                      <Image />
-                    </button>
-                  </td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td
-                  colSpan="8"
-                  className="py-3 px-5 text-sm text-center text-black"
-                >
-                  <div className="flex flex-col items-center justify-center text-center mt-10">
-                    <img
-                      src={images.file}
-                      alt="No Data"
-                      className="w-32 h-32 mb-4 opacity-75"
-                    />
-                    <p className="text-lg font-semibold text-gray-700">
-                      No matching products found!
-                    </p>
-                  </div>
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+      {productError && <p role="alert" className="mt-2 text-sm text-red-600">{productError}</p>}
+      {optionState.error && <p role="alert" className="mt-2 text-sm text-red-600">Unable to load filter options: {optionState.error}</p>}
+      <div className="mt-4">
+        <TwdTable defaultLimit={tableQuery.limit} initialRender={false}
+          loading={productLoading} count={paginationData.totalItems} onSortChange={() => {}}
+          facedFilter={[
+            { type: "text", name: "search", icon: Search, placeholder: "Search product or tracking number..." },
+            { type: "select", name: "selected", title: "Product Code", isMulti: true, options: optionState.options },
+            
+          ]}
+          handleFilterChange={(filters, page, limit, sort) => {
+            setSearchQuery(filters.search || "");
+            const [sortBy, sortByIn] = (filters.order || "").split(":");
+            setTableQuery({ page, limit, query: {
+              selected: (filters.selected || []).join(","),
+              sortBy: sort.sortBy || sortBy || "",
+              sortByIn: sort.sortByIn || sortByIn || "",
+            } });
+          }}
+          data={{
+            rows: products, columns: [
+              { label: "Product Code", field: "productCode", enableSorting: true },
+              { label: "QTY No", field: "sequenceNumber", enableSorting: true },
+              { label: "Tracking Number", field: "trackingNumber", enableSorting: true },
+              { label: "Company", field: "clientCompany" },
+              { label: "Weight", field: "weight", enableSorting: true },
+              { label: "Amount", field: "amount", enableSorting: true, render: ({ row }) => `${row.original.amount ?? "-"} ${row.original.currency || ""}` },
+              { label: "Sent Date", field: "uploadedDate", enableSorting: true, type: "date" },
+              { label: "Created By", field: "uploadedBy" },
+              {
+                label: "Actions", field: "actions", actions: [
+                  { icon: <Image size={16} />, tooltip: true, tooltipContent: "Images", onClick: ({ doc }) => handleShowImagePreview(doc) },
+                ]
+              },
+            ]
+          }}
+        />
       </div>
+
       {showImagePreview && (
         <div
           className="fixed inset-0 flex items-center justify-center  bg-opacity-50 z-50"

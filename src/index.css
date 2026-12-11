@@ -1,6 +1,18 @@
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
 @import "tailwindcss";
 
+:root {
+  --rt-color-white: #fff;
+  --rt-color-dark: #1e293b;
+  --rt-color-success: #059669;
+  --rt-color-error: #dc2626;
+  --rt-color-warning: #d97706;
+  --rt-color-info: #0284c7;
+  --rt-opacity: 1;
+  --rt-transition-show-delay: 0.15s;
+  --rt-transition-closing-delay: 0.15s;
+}
+
 @layer base {
   body {
     font-family: 'Poppins', sans-serif;

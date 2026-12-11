@@ -18,10 +18,11 @@ export const useLineStore = create((set, get) => ({
         hasPrevPage: false,
     },
 
-    getLines: async (branchId) => {
+    getLines: async (branchId, { page = 1, limit = 10, search = "" } = {}, signal) => {
         set({ lineLoading: true, lineError: null })
         try {
-            const response = await axiosInstance.get(`/line/${branchId}`);
+            const response = await axiosInstance.get(`/line/${branchId}`, { params: { page, limit, search }, signal });
+            if (signal?.aborted) return;
 
             const { lines, pagination } = response.data;
 
@@ -33,6 +34,7 @@ export const useLineStore = create((set, get) => ({
             });
 
         } catch (error) {
+            if (signal?.aborted) return;
             const errorMessage = error.response?.data?.message || "Failed to fetch lines";
 
             set({
@@ -43,7 +45,7 @@ export const useLineStore = create((set, get) => ({
         }
     },
 
-    createLine: async (lineData) => {
+    createLine: async (lineData, query = {}) => {
 
         set({ isCreating: true });
 
@@ -53,7 +55,7 @@ export const useLineStore = create((set, get) => ({
 
             if (response.data.success) {
                 toast.success(response.data.message || "Line created successfully");
-                await get().getLines(lineData.branchId);
+                await get().getLines(lineData.branchId, query);
             }
 
             set({ isCreating: false });

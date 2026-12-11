@@ -8,14 +8,14 @@ import {
   Container,
   Eye,
   FileSpreadsheet,
-  Loader,
   PlusCircle,
   Trash2,
 } from "lucide-react";
 import ConfirmAlert from "../../components/ConfirmAlert";
 import CreateContainer from "../../components/CreateContainer";
 import { useSeaVoyageStore } from "../../store/useSeaVoyageStore";
-import Pagination from "../../components/Pagination";
+import { PaginationSection } from "../../components/TwdTable/PaginationSection";
+import SeaListSkeleton from "../../components/SeaListSkeleton";
 import { useSeaBatchAssign } from "../../store/useSeaBatchAssign";
 import { generateSeaContainerExcel } from "../../lib/seaContainerExcel";
 import ChangeSeaVoyageModal from "../../components/ChangeSeaVoyageModal";
@@ -29,6 +29,7 @@ const Containers = () => {
     getSeaContainers,
     seaContainers,
     seaContainerLoading,
+    seaContainerError,
     deleteSeaContainer,
     isDeleting,
     createSeaContainer,
@@ -57,6 +58,8 @@ const Containers = () => {
   const navigate = useNavigate();
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [selectedContainerId, setSelectedContainerId] = useState(null);
   const [selectedContainerNum, setSelectedContainerNum] = useState(null);
@@ -64,11 +67,18 @@ const Containers = () => {
   const [showSeaVoyageCloseForm, setShowSeaVoyageCloseForm] = useState(false);
   const [containerToMove, setContainerToMove] = useState(null);
 
+  useEffect(() => { setPage(1); }, [seaVoyageId, status, authUser?.branchId]);
   useEffect(() => {
-    if (seaVoyageId && authUser.branchId) {
-      getSeaContainers(seaVoyageId, status, 1, false, searchQuery);
-    }
-  }, [seaVoyageId, authUser.branchId, searchQuery, getSeaContainers, status]);
+    const controller = new AbortController();
+    if (seaVoyageId && authUser?.branchId) getSeaContainers(seaVoyageId, status, page, false, searchQuery, limit, controller.signal);
+    return () => controller.abort();
+  }, [seaVoyageId, authUser?.branchId, searchQuery, getSeaContainers, status, page, limit]);
+
+  const refreshAfterRemoval = async () => {
+    const nextPage = Math.min(page, Math.max(1, Math.ceil((paginationData.totalItems - 1) / limit)));
+    if (nextPage !== page) setPage(nextPage);
+    else await getSeaContainers(seaVoyageId, status, page, false, searchQuery, limit);
+  };
 
   const handleViewClick = (seaContainerId) => {
     navigate(
@@ -113,6 +123,7 @@ const Containers = () => {
 
         if (result.success) {
           setShowDeleteConfirm(false);
+          await refreshAfterRemoval();
         }
       }
     } catch (error) {
@@ -128,12 +139,10 @@ const Containers = () => {
 
     if (result.success) {
       setContainerToMove(null);
+      await refreshAfterRemoval();
     }
   };
 
-  const handlePageChange = (page) => {
-    getSeaContainers(seaVoyageId, status, page, false, searchQuery);
-  };
 
   const handleExportContainer = async (containerId) => {
     console.log("Fetching export data for container:", containerId);
@@ -157,13 +166,9 @@ const Containers = () => {
   };
 
   const renderContent = () => {
-    if (seaContainerLoading && seaContainers.length === 0) {
-      return (
-        <div className="flex justify-center items-center h-[90vh]">
-          <Loader className="size-8 animate-spin" />
-        </div>
-      );
-    }
+    if (seaContainerLoading) return <SeaListSkeleton limit={limit} label="Loading containers" />;
+    if (seaContainerError) return <p role="alert" className="mt-4 text-sm text-red-600">{seaContainerError}</p>;
+    if (!seaContainers.length) return <p className="py-12 text-center text-sm text-gray-500">No containers match this voyage or search.</p>;
 
     return (
       <div className="mt-4">
@@ -248,30 +253,23 @@ const Containers = () => {
         <PageHeader
           mainHead={`Sea Voyage ${seaVoyage.seaVoyageName}-${seaVoyage.seaVoyageNumber} Containers`}
           subText={`${paginationData.totalItems} ${
-            paginationData.totalItems > 1 ? "Conatiners" : "Container"
+            paginationData.totalItems > 1 ? "Containers" : "Container"
           }`}
           // onCreate={handleCreateContainer}
           onCloseVoyage={handleCloseSeaVoyage}
           onExport={handleExportSeaVoyage}
           searchQuery={searchQuery}
-          setSearchQuery={setSearchQuery}
+          setSearchQuery={(value) => { setSearchQuery(value); setPage(1); }}
         />
       </div>
 
       {renderContent()}
 
-      {paginationData.totalItems > 10 && (
-        <div className="mt-4">
-          <Pagination
-            currentPage={paginationData.currentPage}
-            totalPages={paginationData.totalPages}
-            totalItems={paginationData.totalItems}
-            hasPrevPage={paginationData.hasPrevPage}
-            hasNextPage={paginationData.hasNextPage}
-            onPageChange={handlePageChange}
-          />
-        </div>
-      )}
+      <div className="mt-4">
+        <PaginationSection count={paginationData.totalItems} currentPage={page} totalPages={paginationData.totalPages}
+          limit={limit} visibleCount={seaContainers.length} setPage={setPage}
+          setLimit={(value) => { setLimit(value); setPage(1); }} loading={seaContainerLoading} />
+      </div>
 
       <div
         onClick={handleCreateContainer}
@@ -283,7 +281,7 @@ const Containers = () => {
       {showCreateContainer && (
         <CreateContainer
           setShowCreateContainer={setShowCreateContainer}
-          onCreateContainer={createSeaContainer}
+          onCreateContainer={(containerData) => createSeaContainer(containerData, { page, limit, search: searchQuery, status })}
           isCreating={isCreating}
           seaVoyageId={seaVoyageId}
           lineId={lineId}

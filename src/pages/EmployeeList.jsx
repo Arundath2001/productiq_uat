@@ -1,32 +1,44 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuthStore } from "../store/useAuthStore.js";
 import PageHeader from "../components/PageHeader";
-import { FaEllipsisV, FaPlus } from "react-icons/fa";
-import { Pencil, Trash2 } from "lucide-react";
+import { FaPen, FaPlus, FaTrash } from "react-icons/fa";
 import UserForm from "../components/UserForm.jsx";
 import ConfirmAlert from "../components/ConfirmAlert.jsx";
-import DataTable from "../components/DataTable";
+import TwdTable from "../components/TwdTable";
 
 const EmployeeList = () => {
-  const { getEmployee, usersData, deleteUser, authUser } = useAuthStore();
+  const {
+    getEmployee,
+    usersData,
+    employeesPagination,
+    deleteUser,
+    authUser,
+    employeesLoading,
+  } = useAuthStore();
   const [showUserForm, setShowUserForm] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(50); 
-  const [isLoading, setIsLoading] = useState(false);
+  const [tableQuery, setTableQuery] = useState({
+    filters: {},
+    page: 1,
+    limit: 25,
+    sort: {},
+  });
 
   const [showConfirm, setShowConfirm] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState(null);
 
   useEffect(() => {
-    const fetchData = async () => {
-      setIsLoading(true);
-      await getEmployee(authUser.branchId, currentPage, itemsPerPage, searchQuery);
-      setIsLoading(false);
-    };
-    fetchData();
-  }, [authUser.branchId, currentPage, itemsPerPage, searchQuery]);
+    if (authUser?.branchId) {
+      const { search = "" } = tableQuery.filters || {};
+      getEmployee(authUser.branchId, {
+        page: tableQuery.page,
+        limit: tableQuery.limit,
+        search,
+        sortBy: tableQuery.sort?.sortBy || "createdAt",
+        sortByIn: tableQuery.sort?.sortByIn || "desc",
+      });
+    }
+  }, [authUser?.branchId, tableQuery, getEmployee]);
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
@@ -42,6 +54,8 @@ const EmployeeList = () => {
     setShowUserForm(true);
   };
 
+  const rows = usersData?.employees || [];
+
   const handleConfirm = (userId) => {
     setSelectedUserId(userId);
     setShowConfirm(true);
@@ -56,65 +70,68 @@ const EmployeeList = () => {
   };
 
   const columns = [
-    { header: "#", render: (_, index) => index + 1 },
-    { header: "Employee Username", accessor: "username" },
-    { header: "Position", accessor: "position" },
-    { header: "Created Date", render: (row) => formatDate(row.createdAt) },
-    { header: "Created By", render: (row) => row.createdBy?.username },
+    { field: "username", label: "Employee Username", enableSorting: true },
+    { field: "position", label: "Position", enableSorting: true },
     {
-      header: "Actions",
-      render: (row) => (
-        <div className="flex gap-3.5">
-          <Trash2
-            className="cursor-pointer text-gray-500 hover:text-red-500 transition-colors"
-            size={18}
-            onClick={() => handleConfirm(row._id)}
-          />
-          <Pencil
-            className="cursor-pointer text-gray-500 hover:text-blue-500 transition-colors"
-            size={18}
-            onClick={() => handleShowForm(row)}
-          />
-        </div>
-      ),
+      field: "createdAt",
+      label: "Created Date",
+      enableSorting: true,
+      render: ({ row }) => formatDate(row.original.createdAt),
+    },
+    {
+      field: "createdBy",
+      label: "Created By",
+      render: ({ row }) => row.original.createdBy?.username || "-",
+    },
+    {
+      field: "actions",
+      label: "Actions",
+      render: ({ row }) => {
+        const data = row.original;
+        return (
+          <div className="flex gap-3.5">
+            <FaTrash
+              className="cursor-pointer text-gray-500 hover:text-red-500 transition-colors"
+              onClick={() => handleConfirm(data._id)}
+            />
+            <FaPen
+              className="cursor-pointer text-gray-500 hover:text-blue-500 transition-colors"
+              onClick={() => handleShowForm(data)}
+            />
+          </div>
+        );
+      },
     },
   ];
 
-  const topContent = (
-    <PageHeader
-      mainHead="Employee List"
-      subText={`${usersData?.totalEmployees || 0} Employees`}
-      searchQuery={searchQuery}
-      setSearchQuery={(query) => {
-        setSearchQuery(query);
-        setCurrentPage(1); // Reset to page 1 on new search
-      }}
-      showDateFilter={false}
-      placeholder="Search by employee username"
-    />
-  );
-
   return (
     <div>
+      <PageHeader
+        mainHead="Employee List"
+        subText={`${employeesPagination.totalItems} Employees`}
+        showSearch={false}
+        showDateFilter={false}
+      />
+
       <div className="mt-5">
-        <DataTable
-          columns={columns}
-          data={usersData?.employees || []}
-          topContent={topContent}
-          serverSide={true}
-          totalItems={usersData?.totalEmployees || 0}
-          currentPage={currentPage}
-          isLoading={isLoading}
-          onPageChange={setCurrentPage}
-          onPageSizeChange={(size) => {
-            setItemsPerPage(size);
-            setCurrentPage(1);
-          }}
+        <TwdTable
+          data={{ columns, rows }}
+          count={employeesPagination.totalItems}
+          defaultLimit={25}
+          initialRender={false}
+          loading={employeesLoading}
+          onSortChange={() => {}}
+          facedFilter={[
+            { type: "text", name: "search", placeholder: "Search by employee username..." },
+          ]}
+          handleFilterChange={(filters, page, limit, sort) =>
+            setTableQuery({ filters, page, limit, sort })
+          }
         />
       </div>
 
       <div
-        onClick={handleShowForm}
+        onClick={() => handleShowForm()}
         className="bg-black p-3 bottom-10 right-10 rounded-full fixed cursor-pointer"
       >
         <FaPlus size={25} color="#FFFFFF" />

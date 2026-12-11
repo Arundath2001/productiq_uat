@@ -1,31 +1,37 @@
-import React, { useEffect, useState } from "react";
+import { PaginationSection } from "../components/TwdTable/PaginationSection";
+import { useEffect, useState } from "react";
 import PageHead from "../components/PageHeader";
 import { useProductCodeStore } from "../store/useProductCodeStore.js";
-
-import { useNavigate } from "react-router-dom";
 import ConfirmAlert from "../components/ConfirmAlert.jsx";
 import { Trash2 } from "lucide-react";
 
 const AllProductQr = () => {
   const {
     savedProductCodes,
+    productCodesPagination,
     issavedProduct,
     getProductCodes,
     deleteProductCode,
   } = useProductCodeStore();
 
-  const navigate = useNavigate();
 
   const [showConfirm, setShowConfirm] = useState(false);
   const [productCodeId, setProductCodeId] = useState(null);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(25);
+
 
   useEffect(() => {
-    getProductCodes();
-  }, [getProductCodes]);
+    getProductCodes({ page, limit, search: searchQuery });
+  }, [page, limit, searchQuery, getProductCodes]);
+
+  useEffect(() => {
+    if (!issavedProduct && page > Math.max(1, productCodesPagination.totalPages)) {
+      setPage(Math.max(1, productCodesPagination.totalPages));
+    }
+  }, [page, issavedProduct, productCodesPagination.totalPages]);
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
@@ -35,9 +41,6 @@ const AllProductQr = () => {
     return `${day}-${month}-${year}`;
   };
 
-  const handleViewClick = (productCode) => {
-    navigate(`/voyages/getproducts/${productCode}`);
-  };
 
   const handleShowConfirm = (codeId) => {
     setProductCodeId(codeId);
@@ -57,15 +60,23 @@ const AllProductQr = () => {
     <div>
       <PageHead
         mainHead="All Product QR"
-        subText={`${savedProductCodes.length} Saved Codes`}
+        subText={`${productCodesPagination.totalItems} Saved Codes`}
         placeholder="Search by product code"
+        searchQuery={searchQuery}
+        setSearchQuery={(value) => {
+          setSearchQuery(value);
+          setPage(1);
+        }}
+        showDateFilter={false}
       />
 
       <div className="mt-5">
-        {savedProductCodes && savedProductCodes.length > 0 ? (
-          savedProductCodes.map((savedCode, index) => (
+        {issavedProduct ? (
+          <p role="status" className="py-10 text-center text-gray-500">Loading saved codes...</p>
+        ) : savedProductCodes.length > 0 ? (
+          savedProductCodes.map((savedCode) => (
             <div
-              key={index}
+              key={savedCode._id}
               className="flex rounded-xl items-center shadow-sm justify-between bg-white px-4 py-2.5 mb-2.5"
             >
               <div className="flex flex-col">
@@ -82,13 +93,6 @@ const AllProductQr = () => {
                 <p className="text-xs text-gray-600 leading-none">
                   Created: {formatDate(savedCode.createdAt)}
                 </p>
-
-                {/* <div
-                  onClick={() => handleViewClick(savedCode.productCode)}
-                  className="rounded-xl border px-2.5 py-1.5 cursor-pointer hover:bg-gray-50 text-sm focus:outline-none"
-                >
-                  View
-                </div> */}
 
                 <div
                   onClick={() => handleShowConfirm(savedCode._id)}
@@ -109,6 +113,22 @@ const AllProductQr = () => {
             </p>
           </div>
         )}
+      </div>
+
+      <div className="mt-4">
+        <PaginationSection
+          count={productCodesPagination.totalItems}
+          currentPage={page}
+          totalPages={Math.max(1, productCodesPagination.totalPages)}
+          limit={limit}
+          visibleCount={savedProductCodes.length}
+          setPage={setPage}
+          setLimit={(value) => {
+            setLimit(value);
+            setPage(1);
+          }}
+          loading={issavedProduct}
+        />
       </div>
 
       {showConfirm && (

@@ -54,9 +54,29 @@ interface SeabatchStore {
 
   getSeaBatchesByBranch: (
     branchId: any,
-    search: string,
-    status: string
+    search?: string,
+    status?: string,
+    page?: number,
+    limit?: number,
+    containerState?: string,
+    sortBy?: string,
+    sortByIn?: string,
+    fromDate?: string,
+    toDate?: string
   ) => Promise<void>;
+
+  exportSeaBatchesByBranch: (
+    branchId: any,
+    params?: {
+      search?: string;
+      status?: string;
+      containerState?: string;
+      sortBy?: string;
+      sortByIn?: string;
+      fromDate?: string;
+      toDate?: string;
+    }
+  ) => Promise<any[]>;
 
   deleteSeaBatch: (seaBatchId: string) => Promise<any>;
 
@@ -83,11 +103,34 @@ export const useSeaBatch = create<SeabatchStore>((set, get) => ({
     hasPrevPage: false,
   },
 
-  getSeaBatchesByBranch: async (branchId, search = "", status) => {
+  getSeaBatchesByBranch: async (
+    branchId,
+    search = "",
+    status = "active",
+    page = 1,
+    limit = 50,
+    containerState = "",
+    sortBy = "",
+    sortByIn = "",
+    fromDate = "",
+    toDate = ""
+  ) => {
     set({ seaBatchesLoading: true, seaBatchesError: null });
     try {
+      const params = new URLSearchParams({
+        search,
+        status,
+        page: String(page),
+        limit: String(limit),
+      });
+      if (containerState) params.set("containerState", containerState);
+      if (sortBy) params.set("sortBy", sortBy);
+      if (sortByIn) params.set("sortByIn", sortByIn);
+      if (fromDate) params.set("fromDate", fromDate);
+      if (toDate) params.set("toDate", toDate);
+
       const response = await axiosInstance.get(
-        `sea-batch/branch/${branchId}?search=${search}`
+        `sea-batch/branch/${branchId}?${params.toString()}`
       );
 
       if (response.data.success) {
@@ -107,6 +150,36 @@ export const useSeaBatch = create<SeabatchStore>((set, get) => ({
         seaBatchesLoading: false,
       });
     }
+  },
+
+  exportSeaBatchesByBranch: async (
+    branchId,
+    {
+      search = "",
+      status = "active",
+      containerState = "",
+      sortBy = "",
+      sortByIn = "",
+      fromDate = "",
+      toDate = "",
+    } = {}
+  ) => {
+    const params = new URLSearchParams({
+      search,
+      status,
+      exportAll: "true",
+    });
+    if (containerState) params.set("containerState", containerState);
+    if (sortBy) params.set("sortBy", sortBy);
+    if (sortByIn) params.set("sortByIn", sortByIn);
+    if (fromDate) params.set("fromDate", fromDate);
+    if (toDate) params.set("toDate", toDate);
+
+    const response = await axiosInstance.get(
+      `sea-batch/branch/${branchId}?${params.toString()}`
+    );
+
+    return response.data?.seaBatches || [];
   },
 
   deleteSeaBatch: async (seaBatchId: string) => {

@@ -73,7 +73,7 @@ const ConfirmAlert = ({
   const isLogout = lowerAlert.includes("log out") || lowerAlert.includes("logout");
 
   const Icon = CustomIcon || (isDelete ? Trash2 : isComplete ? CheckCircle : isLogout ? LogOut : AlertTriangle);
-  
+
   const finalIconBgColor = iconBgColor || (isDelete ? "bg-red-100" : isComplete ? "bg-green-100" : isLogout ? "bg-red-100" : "bg-yellow-100");
   const finalIconColor = iconColor || (isDelete ? "text-red-600" : isComplete ? "text-green-600" : isLogout ? "text-red-600" : "text-yellow-600");
   const finalConfirmColor = confirmColor || (isDelete ? "bg-red-500 hover:bg-red-600 shadow-red-200" : isComplete ? "bg-green-500 hover:bg-green-600 shadow-green-200" : "bg-blue-600 hover:bg-blue-700 shadow-blue-200");
@@ -102,9 +102,8 @@ const ConfirmAlert = ({
             placeholder={datePlaceholder}
             min={getTodayString()}
             disabled={isDeleting}
-            className={`w-full px-3 py-2.5 border rounded-xl text-center focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${
-              error ? "border-red-500" : "border-gray-200 hover:border-gray-300"
-            } ${isDeleting ? "opacity-50 cursor-not-allowed" : ""}`}
+            className={`w-full px-3 py-2.5 border rounded-xl text-center focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${error ? "border-red-500" : "border-gray-200 hover:border-gray-300"
+              } ${isDeleting ? "opacity-50 cursor-not-allowed" : ""}`}
           />
           {error && (
             <p className="text-red-500 text-xs text-center mt-1.5">{error}</p>
@@ -115,17 +114,15 @@ const ConfirmAlert = ({
       <div className="flex gap-3">
         <button
           onClick={isDeleting ? undefined : handleClose}
-          className={`flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-gray-700 font-medium hover:bg-gray-50 transition-colors cursor-pointer ${
-            isDeleting ? "opacity-50 cursor-not-allowed" : ""
-          }`}
+          className={`flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-gray-700 font-medium hover:bg-gray-50 transition-colors cursor-pointer ${isDeleting ? "opacity-50 cursor-not-allowed" : ""
+            }`}
         >
           {cancelText}
         </button>
         <button
           onClick={isDeleting ? undefined : handleSubmitClick}
-          className={`flex-1 px-4 py-2.5 rounded-xl text-white font-medium shadow-sm transition-colors cursor-pointer flex items-center justify-center ${finalConfirmColor} ${
-            isDeleting ? "opacity-50 cursor-not-allowed" : ""
-          }`}
+          className={`flex-1 px-4 py-2.5 rounded-xl text-white font-medium shadow-sm transition-colors cursor-pointer flex items-center justify-center ${finalConfirmColor} ${isDeleting ? "opacity-50 cursor-not-allowed" : ""
+            }`}
         >
           {isDeleting ? <Loader className="size-4 animate-spin" /> : confirmText}
         </button>

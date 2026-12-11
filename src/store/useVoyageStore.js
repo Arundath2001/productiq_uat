@@ -12,6 +12,7 @@ export const useVoyageStore = create((set, get) => ({
     isVoyageDetails: false,
     productByCode: [],
     completedVoyages: [],
+    completedPagination: { currentPage: 1, totalPages: 1, totalItems: 0, itemsPerPage: 25 },
     companiesSummary: null,
     isCompaniesSummaryLoading: false,
     companyDetails: null,
@@ -38,15 +39,15 @@ export const useVoyageStore = create((set, get) => ({
     },
 
 
-    getCompletedVoyages: async (branchId) => {
+    getCompletedVoyages: async (branchId, query = {}) => {
         set({ isVoyagesLoading: true });
 
         try {
-            const res = await axiosInstance.get(`/voyage/completed-voyages/${branchId}`);
+            const res = await axiosInstance.get(`/voyage/v2/voyage-details/${branchId}`, {
+                params: { ...query, status: "completed", sortBy: "createdAt", sortByIn: "desc" },
+            });
 
-            set({ completedVoyages: res.data });
-
-            console.log("Completed Voyages:", res.data);
+            set({ completedVoyages: res.data.voyages, completedPagination: res.data.pagination });
 
         } catch (error) {
             console.error("Error fetching completed voyages", error.message);
@@ -64,8 +65,7 @@ export const useVoyageStore = create((set, get) => ({
             const res = await axiosInstance.post("/voyage/create", data);
 
             set((state) => ({
-                voyages: [res.data.newVoyage, ...state.voyages],
-                allVoyagesByBranch: [res.data.newVoyage, ...state.allVoyagesByBranch],
+                voyages: [...state.voyages, res.data],
             }));
 
             toast.success("Voyage created successfully!");

@@ -99,7 +99,9 @@ interface voyageV2Store {
     status: string,
     page?: number,
     loadMore?: boolean,
-    search?: string
+    search?: string,
+    limit?: number,
+    query?: Record<string, string>
   ) => Promise<void>;
 
   getCompanyDetailsByVoyage: (
@@ -107,7 +109,9 @@ interface voyageV2Store {
     status: any,
     page?: number,
     loadMore?: boolean,
-    search?: string
+    search?: string,
+    limit?: number,
+    query?: Record<string, string>
   ) => Promise<void>;
 
   getProductDetails: (
@@ -116,7 +120,9 @@ interface voyageV2Store {
     status: any,
     page?: number,
     loadMore?: boolean,
-    search?: string
+    search?: string,
+    limit?: number,
+    query?: Record<string, string>
   ) => Promise<void>;
 
   getCompanyCodeVoyage: (
@@ -290,7 +296,9 @@ export const useVoyagesV2 = create<voyageV2Store>((set, get) => ({
     status,
     page = 1,
     loadMore = false,
-    search = ""
+    search = "",
+    limit = 10,
+    query = {}
   ) => {
     if (loadMore) {
       set({ pendingLoadingMore: true });
@@ -300,7 +308,8 @@ export const useVoyagesV2 = create<voyageV2Store>((set, get) => ({
 
     try {
       const response = await axiosInstance.get(
-        `/voyage/v2/voyage-details/${branchId}?status=${status}&page=${page}&search=${search}`
+        `/voyage/v2/voyage-details/${branchId}`,
+        { params: { status, page, search, limit, ...query } }
       );
 
       const { voyages, pagination } = response.data;
@@ -333,7 +342,9 @@ export const useVoyagesV2 = create<voyageV2Store>((set, get) => ({
     status,
     page = 1,
     loadMore = false,
-    search = ""
+    search = "",
+    limit = 10,
+    query = {}
   ) => {
     if (loadMore) {
       set({ companyLoadMore: true });
@@ -343,7 +354,8 @@ export const useVoyagesV2 = create<voyageV2Store>((set, get) => ({
 
     try {
       const response = await axiosInstance.get(
-        `/voyage/v2/companies-details/${voyageId}?status=${status}&page=${page}&search=${search}`
+        `/voyage/v2/companies-details/${voyageId}`,
+        { params: { status, page, search, limit, ...query } }
       );
 
       const { companies, pagination, totalCompanies, voyage, totalWeight } =
@@ -378,16 +390,19 @@ export const useVoyagesV2 = create<voyageV2Store>((set, get) => ({
     status,
     page = 1,
     loadMore = false,
-    search = ""
+    search = "",
+    limit = 10,
+    query = {}
   ) => {
     if (loadMore) {
       set({ productLoadMore: true });
     } else {
-      set({ productLoading: true });
+      set({ productLoading: true, productError: null });
     }
     try {
       const response = await axiosInstance(
-        `/voyage/v2/${voyageId}/companies/${companyCode}?status=${status}&page=${page}&search=${search}`
+        `/voyage/v2/${voyageId}/companies/${encodeURIComponent(companyCode)}`,
+        { params: { status, page, search, limit, ...query } }
       );
 
       const { products, pagination, voyage, company, totalWeight } =

@@ -1,35 +1,46 @@
-import { Eye, EyeOff } from "lucide-react";
-import React, { useState } from "react";
+import { Eye, EyeOff } from 'lucide-react';
+import { useState } from 'react';
 
-const PasswordField = ({ placeholder, value, onChange }) => {
-  const [showPassword, setShowPassword] = useState(false);
-
-  const togglePasswordVisibility = () => {
-    setShowPassword(!showPassword);
-  };
+export default function PasswordField({
+  label = 'Password',
+  disabled,
+  error,
+  required,
+  className = '',
+  ...props
+}) {
+  const [visible, setVisible] = useState(false);
 
   return (
     <div className="w-full flex flex-col">
-      <label className="text-gray-400 text-[12px]">Password</label>
+      {label && (
+        <label className="text-sm font-medium text-gray-700 mb-1.5">
+          {label} {required && <span className="text-red-600">*</span>}
+        </label>
+      )}
       <div className="relative">
         <input
-          className="w-full outline-none border-b border-gray-500 px-4 py-2 pr-10 focus:border-black focus:border-b-2"
-          placeholder={placeholder}
-          type={showPassword ? "text" : "password"}
-          value={value}
-          onChange={onChange}
+          {...props}
+          disabled={disabled}
+          required={required}
+          type={visible ? 'text' : 'password'}
+          className={`w-full rounded-lg border px-3 py-2 pr-10 text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none transition-colors ${
+            error ? 'border-red-500' : 'border-gray-300 focus:border-blue-600'
+          } ${disabled ? 'bg-gray-100 cursor-not-allowed opacity-60' : 'bg-white'} ${className}`}
         />
         <button
           type="button"
-          onClick={togglePasswordVisibility}
-          className="text-gray-400 absolute right-2 top-1/2 transform -translate-y-1/2 cursor-pointer"
-          title={showPassword ? "Hide Password" : "Show Password"}
+          disabled={disabled}
+          onClick={() => setVisible(!visible)}
+          aria-label={visible ? 'Hide password' : 'Show password'}
+          className="absolute inset-y-0 right-0 flex items-center cursor-pointer p-2 text-gray-400 hover:text-gray-600 disabled:cursor-not-allowed"
         >
-          {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
       </div>
+      {error && typeof error !== 'boolean' && (
+        <span className="text-red-500 text-xs mt-1">{error}</span>
+      )}
     </div>
   );
-};
-
-export default PasswordField;
+}

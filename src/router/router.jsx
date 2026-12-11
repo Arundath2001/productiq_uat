@@ -1,3 +1,8 @@
+import Airports from "../pages/Airports";
+import Airlines from "../pages/Airlines";
+import AdminDashboard from "../pages/AdminDashboard";
+import Rules from "../pages/superadmin/Rules";
+import AdminManagement from "../pages/superadmin/AdminManagement";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import LoginPage from "../pages/auth/LoginPage";
 import DashboardLayout from "../layouts/DashboardLayout";
@@ -8,6 +13,9 @@ import TrackProduct from "../pages/TrackProduct";
 import AllProductQr from "../pages/AllProductQr";
 import EmployeeList from "../pages/EmployeeList";
 import AllBills from "../pages/AllBills";
+import BillFormPage from "../pages/BillFormPage";
+import AllContainerCosts from "../pages/AllContainerCosts";
+import ContainerCostFormPage from "../pages/ContainerCostFormPage";
 import CustomerCodeCreation from "../pages/CustomerCodeCreation";
 import VoyageByCompany from "../pages/VoyageByCompany";
 import CompletedVoyageByCompany from "../pages/CompletedVoyageByCompany";
@@ -16,6 +24,8 @@ import VoyageDetails from "../pages/VoyageDetails";
 import Branches from "../pages/superadmin/Branches";
 import ClientInfo from "../pages/ClientInfo";
 import Shipment from "../pages/ship-cargo/Shipment";
+import SeaDashboard from "../pages/ship-cargo/SeaDashboard";
+import AirDashboard from "../pages/AirDashboard";
 import BranchDetails from "../pages/superadmin/BranchDetails";
 import Packages from "../pages/Packages";
 import PackageProducts from "../pages/PackageProducts";
@@ -30,11 +40,6 @@ import ReceivedData from "../pages/ship-cargo/ReceivedData";
 import ProductType from "../pages/ship-cargo/ProductType";
 import AppImages from "../pages/superadmin/AppImages";
 import UserActivities from "../pages/superadmin/UserActivities";
-import AdminManagement from "../pages/superadmin/AdminManagement";
-import AdminDashboard from "../pages/AdminDashboard";
-import Airlines from "../pages/Airlines";
-import Airports from "../pages/Airports";
-import Rules from "../pages/superadmin/Rules";
 
 const router = createBrowserRouter([
   {
@@ -57,6 +62,11 @@ const router = createBrowserRouter([
       </ProtectedRoute>
     ),
     children: [
+      { path: "airports", element: <ProtectedRoute><Airports /></ProtectedRoute> },
+      { path: "airlines", element: <ProtectedRoute><Airlines /></ProtectedRoute> },
+      { path: "analytics", element: <ProtectedRoute><AdminDashboard /></ProtectedRoute> },
+      { path: "rules", element: <ProtectedRoute><Rules /></ProtectedRoute> },
+      { path: "administrators", element: <ProtectedRoute><AdminManagement /></ProtectedRoute> },
       {
         index: true,
         element: <ProtectedRoute redirectBasedOnRole={true} />,
@@ -68,6 +78,22 @@ const router = createBrowserRouter([
             allowedRoles={["air_cargo_admin", "ship_cargo_admin"]}
           >
             <Voyages />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "air-dashboard",
+        element: (
+          <ProtectedRoute allowedRoles={["air_cargo_admin"]}>
+            <AirDashboard />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "sea-dashboard",
+        element: (
+          <ProtectedRoute allowedRoles={["ship_cargo_admin"]}>
+            <SeaDashboard />
           </ProtectedRoute>
         ),
       },
@@ -136,10 +162,34 @@ const router = createBrowserRouter([
         ),
       },
       {
+        path: "allbill/create",
+        element: <ProtectedRoute><BillFormPage /></ProtectedRoute>,
+      },
+      {
+        path: "allbill/:billId/edit",
+        element: <ProtectedRoute><BillFormPage /></ProtectedRoute>,
+      },
+      {
         path: "allbill",
         element: (
           <ProtectedRoute>
             <AllBills />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "container-cost/create",
+        element: <ProtectedRoute><ContainerCostFormPage /></ProtectedRoute>,
+      },
+      {
+        path: "container-cost/:id/edit",
+        element: <ProtectedRoute><ContainerCostFormPage /></ProtectedRoute>,
+      },
+      {
+        path: "container-cost",
+        element: (
+          <ProtectedRoute>
+            <AllContainerCosts />
           </ProtectedRoute>
         ),
       },
@@ -192,14 +242,6 @@ const router = createBrowserRouter([
         ),
       },
       {
-        path: "administrators",
-        element: (
-          <ProtectedRoute allowedRoles={["superadmin"]}>
-            <AdminManagement />
-          </ProtectedRoute>
-        ),
-      },
-      {
         path: "app-images",
         element: (
           <ProtectedRoute allowedRoles={["superadmin"]}>
@@ -212,14 +254,6 @@ const router = createBrowserRouter([
         element: (
           <ProtectedRoute allowedRoles={["superadmin"]}>
             <UserActivities />
-          </ProtectedRoute>
-        ),
-      },
-      {
-        path: "analytics",
-        element: (
-          <ProtectedRoute allowedRoles={["superadmin", "air_cargo_admin", "ship_cargo_admin"]}>
-            <AdminDashboard />
           </ProtectedRoute>
         ),
       },
@@ -292,30 +326,6 @@ const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <ContainerCompanies />
-          </ProtectedRoute>
-        ),
-      },
-      {
-        path: "airlines",
-        element: (
-          <ProtectedRoute>
-            <Airlines />
-          </ProtectedRoute>
-        ),
-      },
-      {
-        path: "rules",
-        element: (
-          <ProtectedRoute permissionCode="rules">
-            <Rules />
-          </ProtectedRoute>
-        ),
-      },
-      {
-        path: "airports",
-        element: (
-          <ProtectedRoute>
-            <Airports />
           </ProtectedRoute>
         ),
       },

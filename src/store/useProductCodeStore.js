@@ -5,14 +5,31 @@ import toast from "react-hot-toast";
 
 export const useProductCodeStore = create((set, get) => ({
     savedProductCodes: [],
+    productCodesPagination: {
+        currentPage: 1,
+        totalPages: 1,
+        totalItems: 0,
+        itemsPerPage: 25,
+    },
+    lastProductCodeQuery: {},
     issavedProduct: false,
 
-    getProductCodes: async () => {
-        set({ issavedProduct: true });
+    getProductCodes: async (query = {}) => {
+        set({ issavedProduct: true, lastProductCodeQuery: query });
         try {
-            const res = await axiosInstance.get('/savedcode');
+            const res = await axiosInstance.get('/savedcode', { params: query });
+            const isPaginatedResponse = !Array.isArray(res.data);
+            const codes = isPaginatedResponse ? (res.data.codes || []) : res.data;
+            const pagination = isPaginatedResponse && res.data.pagination
+                ? res.data.pagination
+                : {
+                    currentPage: query.page || 1,
+                    totalPages: 1,
+                    totalItems: codes.length,
+                    itemsPerPage: query.limit || codes.length || 25,
+                };
 
-            set({ savedProductCodes: res.data });
+            set({ savedProductCodes: codes, productCodesPagination: pagination });
 
         } catch (error) {
             toast.error(error.response?.data?.message || 'Error fetching Product codes');
@@ -25,9 +42,7 @@ export const useProductCodeStore = create((set, get) => ({
         try {
             await axiosInstance.delete(`/savedcode/${codeId}`);
 
-            set((state) => ({
-                savedProductCodes: state.savedProductCodes.filter(code => code._id !== codeId)
-            }));
+            await get().getProductCodes(get().lastProductCodeQuery);
 
             toast.success('Product code deleted successfully');
         } catch (error) {

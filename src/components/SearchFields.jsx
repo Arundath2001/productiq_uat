@@ -1,7 +1,6 @@
-import React from "react";
-import { FaSearch } from "react-icons/fa";
+import { Search } from 'lucide-react';
 
-const SearchFields = ({
+export default function SearchFields({
   searchQuery,
   setSearchQuery,
   showDateFilter = true,
@@ -10,58 +9,51 @@ const SearchFields = ({
   endDate,
   setEndDate,
   placeholder,
-}) => {
-  const handleClear = () => {
-    setSearchQuery("");
-    setStartDate("");
-    setEndDate("");
-  };
-
+}) {
   return (
-    <div className="mt-5">
-      <form className="bg-white px-3.5 py-5 rounded-xl flex justify-between">
-        <div className="flex gap-2.5 w-full">
-          {showDateFilter && (
-            <>
-              <div className="flex items-center gap-2 border-b-2 border-gray-400 px-2.5 py-1.5 focus-within:border-black w-1/3">
-                <input
-                  type="date"
-                  className="flex-1 outline-none text-gray-400"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                />
-              </div>
-
-              <div className="flex items-center gap-2 border-b-2 border-gray-400 px-2.5 py-1.5 focus-within:border-black w-1/3">
-                <input
-                  type="date"
-                  className="flex-1 outline-none text-gray-400"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                />
-              </div>
-            </>
-          )}
-
-          <div className="flex items-center gap-2 border-b-2 border-gray-400 px-2.5 py-1.5 focus-within:border-black w-full">
-            <FaSearch color="gray" />
-            <input
-              className="flex-1 outline-none"
-              placeholder={placeholder}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
+    <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl bg-white px-3.5 py-5">
+      {showDateFilter && (
+        <>
+          <input
+            type="date"
+            aria-label="Start date"
+            value={startDate || ''}
+            onChange={(e) => setStartDate?.(e.target.value)}
+            className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-800 focus:border-blue-600 focus:outline-none"
+          />
+          <input
+            type="date"
+            aria-label="End date"
+            value={endDate || ''}
+            onChange={(e) => setEndDate?.(e.target.value)}
+            className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-800 focus:border-blue-600 focus:outline-none"
+          />
+        </>
+      )}
+      <div className="relative min-w-40 flex-1">
+        <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+          <Search size={16} />
         </div>
-        <div
-          onClick={handleClear}
-          className="px-2.5 py-2 text-base border border-black rounded-xl cursor-pointer ml-2"
-        >
-          Clear
-        </div>
-      </form>
+        <input
+          type="text"
+          aria-label="Search"
+          placeholder={placeholder}
+          value={searchQuery || ''}
+          onChange={(e) => setSearchQuery?.(e.target.value)}
+          className="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-3 text-sm text-gray-800 placeholder:text-gray-400 focus:border-blue-600 focus:outline-none"
+        />
+      </div>
+      <button
+        type="button"
+        className="rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50 cursor-pointer"
+        onClick={() => {
+          setSearchQuery?.('');
+          setStartDate?.('');
+          setEndDate?.('');
+        }}
+      >
+        Clear
+      </button>
     </div>
   );
-};
-
-export default SearchFields;
+}

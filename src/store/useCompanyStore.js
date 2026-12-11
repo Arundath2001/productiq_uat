@@ -3,6 +3,13 @@ import { axiosInstance } from "../lib/axios.js";
 
 export const useCompanyStore = create((set, get) => ({
     companies: [],
+    companiesPagination: {
+        currentPage: 1,
+        totalPages: 1,
+        totalItems: 0,
+        itemsPerPage: 25,
+    },
+    lastCompaniesQuery: {},
     selectedCompany: null,
     isLoading: false,
     isSubmitting: false,
@@ -34,12 +41,18 @@ export const useCompanyStore = create((set, get) => ({
     },
 
     // Get all companies
-    getAllCompanies: async () => {
-        set({ isLoading: true, error: null });
+    getAllCompanies: async (query = {}) => {
+        set({ isLoading: true, error: null, lastCompaniesQuery: query });
         try {
-            const response = await axiosInstance.get("companycode/companies");
+            const response = await axiosInstance.get("companycode/companies", { params: query });
             set({
                 companies: response.data.data,
+                companiesPagination: response.data.pagination || {
+                    currentPage: query.page || 1,
+                    totalPages: 1,
+                    totalItems: response.data.data?.length || 0,
+                    itemsPerPage: query.limit || 25,
+                },
                 isLoading: false
             });
             return response.data;

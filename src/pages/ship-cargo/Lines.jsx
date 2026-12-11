@@ -1,9 +1,10 @@
-import React from "react";
+import { PaginationSection } from "../../components/TwdTable/PaginationSection";
+import SeaListSkeleton from "../../components/SeaListSkeleton";
 import PageHeader from "../../components/PageHeader";
 import { useLineStore } from "../../store/useLineStore";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useEffect } from "react";
-import { Eye, Loader, Trash2 } from "lucide-react";
+import { Eye, Trash2 } from "lucide-react";
 import { useState } from "react";
 import CreateLineForm from "../../components/CreateLineForm";
 import ConfirmAlert from "../../components/ConfirmAlert";
@@ -23,6 +24,9 @@ const Lines = () => {
   } = useLineStore();
 
   const { authUser } = useAuthStore();
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const [showCreateLine, setShowCreateLine] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -31,11 +35,12 @@ const Lines = () => {
 
   const navigate = useNavigate();
 
+  useEffect(() => { setPage(1); }, [authUser?.branchId]);
   useEffect(() => {
-    if (authUser.branchId) {
-      getLines(authUser.branchId);
-    }
-  }, [authUser.branchId]);
+    const controller = new AbortController();
+    if (authUser?.branchId) getLines(authUser.branchId, { page, limit, search: searchQuery }, controller.signal);
+    return () => controller.abort();
+  }, [authUser?.branchId, page, limit, searchQuery, getLines]);
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
@@ -57,9 +62,12 @@ const Lines = () => {
         const result = await deleteLine(selectedLineId);
         if (result.success) {
           setShowDeleteConfirm(false);
+          const nextPage = Math.min(page, Math.max(1, Math.ceil((paginationData.totalItems - 1) / limit)));
+          if (nextPage !== page) setPage(nextPage);
+          else await getLines(authUser.branchId, { page, limit, search: searchQuery });
         }
       }
-    } catch (error) {}
+    } catch (error) { console.error("Failed to delete record:", error); }
   };
 
   const handleCreateLine = () => {
@@ -71,13 +79,9 @@ const Lines = () => {
   };
 
   const renderContent = () => {
-    if (lineLoading && lines.length === 0) {
-      return (
-        <div className="flex justify-center items-center h-[90vh]">
-          <Loader className="size-8 animate-spin" />
-        </div>
-      );
-    }
+    if (lineLoading) return <SeaListSkeleton limit={limit} label="Loading shipping lines" />;
+    if (lineError) return <p role="alert" className="mt-4 text-sm text-red-600">{lineError}</p>;
+    if (!lines.length) return <p className="py-12 text-center text-sm text-gray-500">No shipping lines match your search.</p>;
 
     return (
       <div className="mt-4">
@@ -126,15 +130,23 @@ const Lines = () => {
           subText={`${paginationData.totalItems} ${
             paginationData.totalItems > 1 ? "lines" : "line"
           } `}
+          searchQuery={searchQuery}
+          setSearchQuery={(value) => { setSearchQuery(value); setPage(1); }}
           onCreate={handleCreateLine}
           createButtonText="Create Line"
         />
       </div>
       {renderContent()}
 
+      <div className="mt-4">
+        <PaginationSection count={paginationData.totalItems} currentPage={page} totalPages={paginationData.totalPages}
+          limit={limit} visibleCount={lines.length} setPage={setPage}
+          setLimit={(value) => { setLimit(value); setPage(1); }} loading={lineLoading} />
+      </div>
+
       {showCreateLine && (
         <CreateLineForm
-          onCreateLine={createLine}
+          onCreateLine={(data) => createLine(data, { page, limit, search: searchQuery })}
           setShowCreateLine={setShowCreateLine}
           isCreating={isCreating}
         />

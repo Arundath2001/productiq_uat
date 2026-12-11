@@ -153,7 +153,7 @@ const BillOfLadingPDF = ({ billData }) => {
 
               <View style={[styles.iconRow, { paddingHorizontal: 20 }]}>
                 <Text style={styles.whiteText}>
-                  {billData.branchId?.address || `ASWAQ FORWARDER SEA SHIPPING LINES AGENTS CO. L.L.C		
+                  {`ASWAQ FORWARDER SEA SHIPPING LINES AGENTS CO. L.L.C		
 SHED NO. S-06 STREET NO.3
 RAS AL KHOR INDUSTRIAL AREA 2
 DUBAI, UAE`}
@@ -162,8 +162,7 @@ DUBAI, UAE`}
 
               <View style={styles.iconRow}>
                 <Text style={styles.whiteText}>
-                  {/* Tel: (04) 557 4061, Mob: +971 56 784 1517,
-                  {"\n"} */}
+                  Tel: (04) 557 4061{"\n"}
                   Email: aswaqforwarderdocumentation@aswaqlogistic.com {"\n"}
                   aswaqforwarder@aswaqlogistic.com{"\n"}
                   aswaqforwarderoperation@aswaqlogistic.com

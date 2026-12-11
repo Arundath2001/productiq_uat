@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
+import { axiosInstance } from "../lib/axios";
 import { toast } from "react-hot-toast";
 import {
   BarChart,
@@ -28,10 +28,7 @@ const AdminDashboard = () => {
   useEffect(() => {
     const fetchStats = async () => {
       try {
-        const response = await axios.get(
-          `${import.meta.env.VITE_BACKEND_URL}/api/dashboard/stats`,
-          { withCredentials: true }
-        );
+        const response = await axiosInstance.get("/dashboard/stats");
         if (response.data.success) {
           setStats(response.data.data);
         }

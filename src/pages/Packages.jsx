@@ -1,54 +1,68 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import PageHeader from "../components/PageHeader";
 import CreatePackages from "../components/CreatePackages";
 import { useGoni } from "../store/useGoniStore";
 import PackageDetails from "../components/PackageDetails";
-import PackageByCompany from "../components/PackageByCompany";
+import Tabs from "../components/Tabs";
+import { usePackage } from "../store/usePackageStore";
+
+const PACKAGE_TABS = [
+  { key: "created", label: "Created Packages" },
+  { key: "details", label: "Package Details" },
+];
 
 const Packages = () => {
-  const [activeTab, setActiveTab] = useState("created");
+  const {
+    activeTab,
+    setActiveTab,
+    createdSearch,
+    setCreatedSearch,
+    detailsSearch,
+    setDetailsSearch,
+  } = usePackage();
+  const { goniDetails, goniPagination } = useGoni();
 
-  const { goniDetails, isLoading, error, getGonies, deleteGoni } = useGoni();
+  const selectedIndex = Math.max(
+    0,
+    PACKAGE_TABS.findIndex((tab) => tab.key === activeTab),
+  );
+
+  const searchQuery = activeTab === "created" ? createdSearch : detailsSearch;
+  const setSearchQuery =
+    activeTab === "created" ? setCreatedSearch : setDetailsSearch;
 
   return (
     <div>
       <PageHeader
         mainHead="Created Packages"
-        subText={`${goniDetails.length} Packages`}
+        subText={`${goniPagination?.totalItems ?? goniDetails.length} Packages`}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
       />
 
-      <div className="w-full flex mt-2.5">
-        <div className="flex-1">
-          <button
-            onClick={() => setActiveTab("created")}
-            className={`w-full text-center p-2.5 ${
-              activeTab === "created"
-                ? "bg-blue-300 border-1 border-gray-200 text-lg font-medium text-white"
-                : "text-gray-500 cursor-pointer"
-            }`}
-          >
-            Created Packages
-          </button>
-        </div>
-        <div className="flex-1">
-          <button
-            onClick={() => setActiveTab("details")}
-            className={`w-full text-center p-2.5 ${
-              activeTab === "details"
-                ? "bg-blue-300 border-1 border-gray-200 text-lg font-medium text-white"
-                : "text-gray-500 cursor-pointer"
-            }`}
-          >
-            Package Details
-          </button>
-        </div>
-      </div>
-
-      <div className="mt-4">
-        {activeTab === "created" && <CreatePackages />}
-
-        {activeTab === "details" && <PackageDetails />}
-      </div>
+      <Tabs
+        tabs={[
+          {
+            key: "created",
+            label: "Created Packages",
+            content: <CreatePackages />,
+          },
+          {
+            key: "details",
+            label: "Package Details",
+            content: <PackageDetails />,
+          },
+        ]}
+        selectedIndex={selectedIndex}
+        onChange={(index) =>
+          setActiveTab(PACKAGE_TABS[index]?.key || "created")
+        }
+        variant="segmented"
+        fullWidth
+        className="mt-2.5"
+        tabPanelsClassName="mt-4"
+        tabPanelClassName="border-0 bg-transparent p-0 shadow-none"
+      />
     </div>
   );
 };

@@ -1,22 +1,19 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import PageHeader from "../components/PageHeader";
 import CreateVoyage from "../components/CreateVoyage.jsx";
 import { useNavigate } from "react-router-dom";
 import ConfirmAlert from "../components/ConfirmAlert.jsx";
 import { useAuthStore } from "../store/useAuthStore.js";
-import { Loader, PlaneTakeoff } from "lucide-react";
 import { useVoyagesV2 } from "../store/useVoyagesV2.js";
 import VoyageCard from "../components/VoyageCard.jsx";
-import Pagination from "../components/Pagination.jsx";
-import EmptyState from "../components/EmptyState.jsx";
+import TwdTable from "../components/TwdTable";
+
 
 const Voyages = () => {
   const {
     getVoyageDetailsByBranch,
     pendingVoyages,
-    pendingLoadingMore,
     pendingVoyageLoading,
-    pendingError,
     deleteAirVoyage,
     isDeleting,
     createVoyage,
@@ -33,8 +30,7 @@ const Voyages = () => {
   const [selectedVoyageId, setSelectedVoyageId] = useState(null);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [tableQuery, setTableQuery] = useState({ page: 1, limit: 10 });
 
   const navigate = useNavigate();
 
@@ -43,12 +39,13 @@ const Voyages = () => {
       getVoyageDetailsByBranch(
         authUser.branchId,
         "pending",
-        1,
+        tableQuery.page,
         false,
-        searchQuery
+        searchQuery,
+        tableQuery.limit
       );
     }
-  }, [authUser, authUser?.branchId, searchQuery]);
+  }, [authUser, searchQuery, tableQuery, getVoyageDetailsByBranch]);
 
   const handleViewClick = (voyageId) => {
     navigate(`/dashboard/voyage/${voyageId}/companies`);
@@ -72,55 +69,6 @@ const Voyages = () => {
     }
   };
 
-  const handlePageChange = (page) => {
-    getVoyageDetailsByBranch(
-      authUser.branchId,
-      "pending",
-      page,
-      false,
-      searchQuery
-    );
-  };
-
-  const renderContent = () => {
-    if (pendingVoyageLoading && pendingVoyages.length === 0) {
-      return (
-        <div className="flex justify-center items-center h-[90vh]">
-          <Loader className="size-8 animate-spin" />
-        </div>
-      );
-    }
-
-    if (!pendingVoyageLoading && pendingVoyages.length === 0) {
-      return (
-        <div className="flex justify-center items-center min-h-[calc(100vh-200px)]">
-          <EmptyState
-            Icon={PlaneTakeoff}
-            title="No Air voyages found"
-            description={
-              searchQuery
-                ? "No voyages match your search criteria. Try adjusting your filters."
-                : "Start by creating your first air voyage to manage your shipments."
-            }
-          />
-        </div>
-      );
-    }
-
-    return (
-      <div className="mt-4">
-        {pendingVoyages.map((voyage) => (
-          <VoyageCard
-            key={voyage._id}
-            voyage={voyage}
-            type="air"
-            onViewClick={handleViewClick}
-            onDelete={handleShowConfirm}
-          />
-        ))}
-      </div>
-    );
-  };
 
   return (
     <div>
@@ -131,29 +79,24 @@ const Voyages = () => {
         }`}
         onCreate={handleCreateVoyage}
         searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
-        showDateFilter={true}
-        startDate={startDate}
-        setStartDate={setStartDate}
-        endDate={endDate}
-        setEndDate={setEndDate}
-        placeholder="Search by voyage name..."
+        setSearchQuery={(value) => {
+          setSearchQuery(value);
+          setTableQuery((current) => ({ ...current, page: 1 }));
+        }}
       />
 
-      {renderContent()}
-
-      {paginationData.totalItems > 10 && (
-        <div className="mt-4">
-          <Pagination
-            currentPage={paginationData.currentPage}
-            totalPages={paginationData.totalPages}
-            totalItems={paginationData.totalItems}
-            hasPrevPage={paginationData.hasPrevPage}
-            hasNextPage={paginationData.hasNextPage}
-            onPageChange={handlePageChange}
-          />
-        </div>
-      )}
+      <div className="mt-4">
+        <TwdTable key={searchQuery} defaultView="grid" showViewSwitcher={false} lineCards unwrappedCards defaultLimit={tableQuery.limit}
+          toolbar={false}
+          initialRender={false} loading={pendingVoyageLoading} count={paginationData.totalItems}
+          data={{ rows: pendingVoyages, columns: [] }}
+          handleFilterChange={(_filters, page, limit) => {
+            setTableQuery((current) => current.page === page && current.limit === limit ? current : { page, limit });
+          }}
+        >
+          {({doc}) => <VoyageCard voyage={doc} type="air" onViewClick={handleViewClick} onDelete={handleShowConfirm} />}
+        </TwdTable>
+      </div>
 
       {showCreateVoyage && (
         <div className="fixed inset-0 flex items-center justify-center bg-[#B9B9B969] bg-opacity-50 z-50">

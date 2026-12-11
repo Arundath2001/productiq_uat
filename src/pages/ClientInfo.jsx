@@ -1,17 +1,19 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuthStore } from "../store/useAuthStore.js";
 import { useCompanyStore } from "../store/useCompanyStore";
 import PageHeader from "../components/PageHeader";
 import UserForm from "../components/UserForm.jsx";
-import { FaPlus } from "react-icons/fa";
-
 import ConfirmAlert from "../components/ConfirmAlert.jsx";
-import { Trash2 } from "lucide-react";
+import TwdTable from "../components/TwdTable";
+import { Check, X } from "lucide-react";
 
 const ClientInfo = () => {
   const {
     getUsersData,
     usersData,
+    clientsPagination,
+    clientCompanyOptions,
+    usersLoading,
     deleteUser,
     approveClient,
     rejectClient,
@@ -21,9 +23,8 @@ const ClientInfo = () => {
   const { companies, getAllCompanies } = useCompanyStore();
 
   const [showUSerForm, setShowUserForm] = useState(false);
-  const [showPopUp, setShowPopUp] = useState(null);
-  const [selectedUser, setSelectedUser] = useState(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedUser] = useState(null);
+  const [tableQuery, setTableQuery] = useState({ filters: {}, page: 1, limit: 25, sort: {} });
   const [showConfirm, setShowConfirm] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState(null);
   const [approvingUser, setApprovingUser] = useState(null);
@@ -49,9 +50,21 @@ const ClientInfo = () => {
   ];
 
   useEffect(() => {
-    getUsersData();
     getAllCompanies();
-  }, []);
+  }, [getAllCompanies]);
+
+  useEffect(() => {
+    const { search = "", companyCode = [], approvalStatus = [] } = tableQuery.filters || {};
+    getUsersData({
+      page: tableQuery.page,
+      limit: tableQuery.limit,
+      search,
+      companyCode: Array.isArray(companyCode) ? companyCode.join(",") : companyCode,
+      approvalStatus: Array.isArray(approvalStatus) ? approvalStatus.join(",") : approvalStatus,
+      sortBy: tableQuery.sort?.sortBy || "createdAt",
+      sortByIn: tableQuery.sort?.sortByIn || "desc",
+    });
+  }, [tableQuery, getUsersData]);
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
@@ -59,16 +72,6 @@ const ClientInfo = () => {
     const month = String(date.getMonth() + 1).padStart(2, "0");
     const year = date.getFullYear();
     return `${day}-${month}-${year}`;
-  };
-
-  const handleShowForm = (user = null, changePassword = false) => {
-    setSelectedUser(user ? { ...user, changePassword } : null);
-    setShowUserForm(true);
-  };
-
-  const handleConfirm = (userId) => {
-    setSelectedUserId(userId);
-    setShowConfirm(true);
   };
 
   const confirmDelete = async () => {
@@ -173,167 +176,80 @@ const ClientInfo = () => {
     }
   };
 
-  const filteredClient = usersData?.clients
-    ? usersData.clients.filter((client) =>
-        client.username.toLowerCase().includes(searchQuery.toLowerCase())
+  const rows = usersData?.clients || [];
+  const columns = [
+    { field: "username", label: "Client Username", enableSorting: true },
+    { field: "companyCode", label: "Customer Code", enableSorting: true },
+    {
+      field: "email", label: "Contact Details", render: ({ row }) => (
+        <div className="flex flex-col">
+          <span>{row.original.countryCode} {row.original.phoneNumber}</span>
+          <span className="text-xs text-gray-500">{row.original.email}</span>
+        </div>
       )
-    : [];
+    },
+    {
+      field: "approvalStatus", label: "Status", enableSorting: true,
+      render: ({ row }) => getApprovalStatusBadge(row.original)
+    },
+    {
+      field: "createdAt", label: "Created Date", enableSorting: true,
+      render: ({ row }) => formatDate(row.original.createdAt)
+    },
+    {
+      field: "reviewedBy", label: "Approved/Rejected By",
+      render: ({ row }) => row.original.approvedBy?.username || row.original.rejectedBy?.username || "-"
+    },
+    {
+      field: "actions", label: "Actions", render: ({ row }) => {
+        const user = row.original;
+        return <div className="flex gap-3">
+          {user.approvalStatus !== "approved" && (
+            <button type="button" className="rounded border border-green-200 p-1 text-green-600 hover:bg-green-50 hover:text-green-800 disabled:opacity-50" disabled={isApprovingClient}
+              data-tooltip
+              data-tooltip-content={user.approvalStatus === "rejected" ? "Re-approve" : "Approve"}
+              aria-label={user.approvalStatus === "rejected" ? "Re-approve" : "Approve"}
+              onClick={() => handleApproveClick(user)}>
+              <Check size={18} aria-hidden="true" />
+            </button>
+          )}
+          {user.approvalStatus !== "rejected" && (
+            <button type="button" className="rounded border border-red-200 p-1 text-red-600 hover:bg-red-50 hover:text-red-800 disabled:opacity-50" disabled={isRejectingClient}
+              data-tooltip data-tooltip-content="Reject" aria-label="Reject"
+              onClick={() => handleRejectClick(user)}><X size={18} aria-hidden="true" /></button>
+          )}
+        </div>;
+      }
+    },
+  ];
 
   return (
     <div>
       <PageHeader
         mainHead="Client List"
-        subText={`${filteredClient.length} Clients`}
-        searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
+        subText={`${clientsPagination.totalItems} Clients`}
+        showSearch={false}
         showDateFilter={false}
-        placeholder="Search by client username"
       />
 
-      <div className="mt-5 overflow-x-auto">
-        <table className="min-w-full table-auto border-separate border-spacing-y-2">
-          <thead className="bg-white">
-            <tr>
-              <th className="py-3 px-5 text-left text-xs font-semibold text-gray-600">
-                #
-              </th>
-              <th className="py-3 px-5 text-left text-xs font-semibold text-gray-600">
-                CLIENT USERNAME
-              </th>
-              <th className="py-3 px-5 text-left text-xs font-semibold text-gray-600">
-                CUSTOMER CODE
-              </th>
-              <th className="py-3 px-5 text-left text-xs font-semibold text-gray-600">
-                CONTACT DETAILS
-              </th>
-              <th className="py-3 px-5 text-left text-xs font-semibold text-gray-600">
-                STATUS
-              </th>
-              <th className="py-3 px-5 text-left text-xs font-semibold text-gray-600">
-                CREATED AT
-              </th>
-              <th className="py-3 px-5 text-left text-xs font-semibold text-gray-600">
-                APPROVED/REJECTED BY
-              </th>
-              <th className="py-3 px-5 text-left text-xs font-semibold text-gray-600">
-                ACTIONS
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredClient && filteredClient.length > 0 ? (
-              filteredClient.map((data, index) => (
-                <tr
-                  key={data._id}
-                  className="bg-white rounded-xl overflow-hidden"
-                >
-                  <td className="py-3 px-5 text-sm text-black">{index + 1}</td>
-                  <td className="py-3 px-5 text-sm text-black">
-                    {data.username}
-                  </td>
-                  <td className="py-3 px-5 text-sm text-black">
-                    {data.companyCode || "-"}
-                  </td>
-                  <td className="py-3 px-5 text-sm text-black">
-                    <div className="flex flex-col">
-                      <span className="font-medium">
-                        {data.countryCode} {data.phoneNumber}
-                      </span>
-                      <span className="text-gray-600 text-xs break-all">
-                        {data.email}
-                      </span>
-                    </div>
-                  </td>
-                  <td className="py-3 px-5 text-sm text-black">
-                    {getApprovalStatusBadge(data)}
-                  </td>
-                  <td className="py-3 px-5 text-sm text-black">
-                    {formatDate(data.createdAt)}
-                  </td>
-                  <td className="py-3 px-5 text-sm text-black">
-                    {data.approvedBy?.username ||
-                      data.rejectedBy?.username ||
-                      "-"}
-                  </td>
-                  <td className="py-3 px-5 text-sm text-black relative">
-                    <div className="flex gap-3.5">
-                      {data.approvalStatus === "pending" ? (
-                        <>
-                          <button
-                            onClick={() => handleApproveClick(data)}
-                            className="text-green-600 font-medium hover:text-green-800 transition-colors"
-                            disabled={isApprovingClient}
-                          >
-                            {isApprovingClient ? "Approving..." : "Approve"}
-                          </button>
-                          <button
-                            onClick={() => handleRejectClick(data)}
-                            className="text-red-600 font-medium hover:text-red-800 transition-colors"
-                            disabled={isRejectingClient}
-                          >
-                            {isRejectingClient ? "Rejecting..." : "Reject"}
-                          </button>
-                        </>
-                      ) : data.approvalStatus === "approved" ? (
-                        <>
-                          <button
-                            onClick={() => handleRejectClick(data)}
-                            className="text-red-600 font-medium hover:text-red-800 transition-colors"
-                            disabled={isRejectingClient}
-                          >
-                            {isRejectingClient ? "Rejecting..." : "Reject"}
-                          </button>
-                          {/* <Trash2
-                            className="cursor-pointer text-gray-500 hover:text-red-500 transition-colors ml-2"
-                            onClick={() => handleConfirm(data._id)}
-                          /> */}
-                          {/* <Pencil size={18} className="text-gray-500 hover:text-blue-500 cursor-pointer transition-colors" 
-                            className="cursor-pointer hover:text-blue-600 transition-colors"
-                            
-                            onClick={() => handleShowForm(data)}
-                          /> */}
-                        </>
-                      ) : data.approvalStatus === "rejected" ? (
-                        <>
-                          <button
-                            onClick={() => handleApproveClick(data)}
-                            className="text-green-600 font-medium hover:text-green-800 transition-colors"
-                            disabled={isApprovingClient}
-                          >
-                            {isApprovingClient
-                              ? "Re-approving..."
-                              : "Re-approve"}
-                          </button>
-                          {/* <Trash2
-                            className="cursor-pointer text-gray-500 hover:text-red-500 transition-colors ml-2"
-                            onClick={() => handleConfirm(data._id)}
-                          /> */}
-                        </>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td
-                  colSpan="8"
-                  className="py-3 px-5 text-sm text-center text-black"
-                >
-                  No data available
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+      <div className="mt-5">
+        <TwdTable data={{ columns, rows }} count={clientsPagination.totalItems}
+          defaultLimit={25} initialRender={false} loading={usersLoading}
+          onSortChange={() => { }}
+          facedFilter={[
+            { type: "text", name: "search", placeholder: "Search clients..." },
+            {
+              type: "select", name: "companyCode", title: "Company", isMulti: true,
+              options: clientCompanyOptions.map((value) => ({ value, label: value }))
+            },
+            {
+              type: "select", name: "approvalStatus", title: "Status", isMulti: true,
+              options: ["pending", "approved", "rejected"].map((value) => ({ value, label: value }))
+            },
+          ]}
+          handleFilterChange={(filters, page, limit, sort) => setTableQuery({ filters, page, limit, sort })}
+        />
       </div>
-
-      {/* <div
-        onClick={() => handleShowForm()}
-        className="bg-black p-3 bottom-10 right-10 rounded-full fixed cursor-pointer"
-      >
-        <FaPlus size={25}  />
-      </div> */}
 
       {showUSerForm && (
         <div className="fixed inset-0 flex items-center justify-center bg-[#B9B9B969] bg-opacity-50 z-50">
@@ -464,8 +380,8 @@ const ClientInfo = () => {
                 {isApprovingClient
                   ? "Approving..."
                   : approvingUser.approvalStatus === "rejected"
-                  ? "Re-approve"
-                  : "Approve"}
+                    ? "Re-approve"
+                    : "Approve"}
               </button>
             </div>
           </div>

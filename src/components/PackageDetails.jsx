@@ -23,6 +23,8 @@ import {
   exportPackagesToSingleSheet,
 } from "../lib/excelPackage";
 import ConfirmAlert from "./ConfirmAlert";
+import { PaginationSection } from "./TwdTable/PaginationSection";
+import { Card } from "./ui/Card";
 
 const PackageDetails = () => {
   const navigate = useNavigate();
@@ -33,15 +35,23 @@ const PackageDetails = () => {
   const { authUser } = useAuthStore();
   const {
     packageDetailsByVoyageAndCompany,
+    fetchAllPackagesForExport,
     isLoadingPackages,
     packages,
-    pkgCount,
+    packagesPagination,
+    totalWeight,
     deletePackage,
     isDeleting,
+    selectedCompany,
+    selectedVoyage,
+    setSelectedCompany,
+    setSelectedVoyage,
+    resetSelections,
+    detailsPagination,
+    setDetailsPage,
+    setDetailsLimit,
+    detailsSearch,
   } = usePackage();
-
-  const [selectedCompany, setSelectedCompany] = useState("");
-  const [selectedVoyage, setSelectedVoyage] = useState("");
 
   const [showDelete, setShowDelete] = useState(false);
   const [selectedPackage, setSelectedPackage] = useState(null);
@@ -54,12 +64,34 @@ const PackageDetails = () => {
   useEffect(() => {
     if (selectedVoyage) {
       const companyId = selectedCompany?.id || null;
-      packageDetailsByVoyageAndCompany(companyId, selectedVoyage.id);
+      packageDetailsByVoyageAndCompany(companyId, selectedVoyage.id, {
+        page: detailsPagination.page,
+        limit: detailsPagination.limit,
+        search: detailsSearch,
+      });
     }
-  }, [selectedCompany, selectedVoyage, packageDetailsByVoyageAndCompany]);
+  }, [
+    selectedCompany,
+    selectedVoyage,
+    detailsPagination.page,
+    detailsPagination.limit,
+    detailsSearch,
+    packageDetailsByVoyageAndCompany,
+  ]);
 
-  const totalWeight =
-    packages?.reduce((sum, pkg) => sum + (pkg.packageWeight || 0), 0) || 0;
+  useEffect(() => {
+    if (
+      !isLoadingPackages &&
+      detailsPagination.page > Math.max(1, packagesPagination.totalPages)
+    ) {
+      setDetailsPage(Math.max(1, packagesPagination.totalPages));
+    }
+  }, [
+    detailsPagination.page,
+    isLoadingPackages,
+    packagesPagination.totalPages,
+    setDetailsPage,
+  ]);
 
   const companyOptions = companies.map((company) => ({
     id: company.id,
@@ -112,8 +144,16 @@ const PackageDetails = () => {
     try {
       const companyName = selectedCompany?.name || "";
       const voyageName = selectedVoyage?.name || "";
+      const packagesToExport =
+        packagesPagination.totalItems > packages.length && selectedVoyage
+          ? await fetchAllPackagesForExport(
+              selectedCompany?.id || null,
+              selectedVoyage.id,
+              detailsSearch,
+            )
+          : packages;
 
-      await exportPackagesToExcel(packages, companyName, voyageName);
+      await exportPackagesToExcel(packagesToExport, companyName, voyageName);
     } catch (error) {
       console.error("Error exporting to Excel:", error);
       alert("Error occurred while exporting to Excel. Please try again.");
@@ -121,13 +161,12 @@ const PackageDetails = () => {
   };
 
   const handleResetFields = () => {
-    setSelectedCompany(null);
-    setSelectedVoyage(null);
+    resetSelections();
   };
 
   return (
     <div>
-      <div className="flex gap-2.5 bg-white p-5 shadow-sm items-center">
+      <Card skin="shadow-sm" className="flex gap-2.5 p-5 items-center">
         <div className="flex-1">
           <SearchableDropdown
             label="Client Company"
@@ -171,7 +210,7 @@ const PackageDetails = () => {
             <Download size={20} />
           </button>
         </Tooltip>
-      </div>
+      </Card>
 
       {isLoadingPackages && (
         <div className="flex items-center justify-center py-20">
@@ -185,7 +224,7 @@ const PackageDetails = () => {
       {packages && packages.length > 0 && !isLoadingPackages && (
         <div className="mt-2.5">
           <div className="flex justify-between items-center mb-2">
-            <h3 className="text-lg font-semibold mb-3">{`Package Details(${packages.length}) `}</h3>
+            <h3 className="text-lg font-semibold mb-3">{`Package Details(${packagesPagination.totalItems}) `}</h3>
 
             <div className="flex items-center gap-2 bg-blue-50 px-4 py-2 rounded-lg border border-blue-100">
               <Weight size={20} className="text-blue-700" />
@@ -196,37 +235,66 @@ const PackageDetails = () => {
             </div>
           </div>
 
-          <div className="space-y-2">
-            {packages.map((pkg, index) => (
-              <div
-                key={index}
-                className="p-3 rounded bg-white shadow-sm flex justify-between items-center"
+          <div>
+            {packages.map((pkg) => (
+              <Card
+                key={pkg._id}
+                className="flex items-center justify-between px-4 py-2.5 mb-2.5 transition-shadow duration-200 hover:shadow-md"
               >
-                <div>
-                  <p className="text-lg">
-                    Package Name : {pkg.goniId.goniName}
-                  </p>
-                  <p className="text-lg">Goni Number : {pkg.goniNumber}</p>
-                  <p className="text-lg">
-                    Goni Weight : {pkg.packageWeight} kg
-                  </p>
+                <div className="flex-col">
+                  <div className="flex items-center flex-wrap gap-2">
+                    <p className="text-black text-sm font-semibold">
+                      {pkg.goniId.goniName}
+                    </p>
+                    <span className="text-xs text-gray-500">
+                      Goni #{pkg.goniNumber}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center mt-1 space-x-3">
+                    <div className="flex items-center">
+                      <Weight size={12} color="gray" className="mr-0.5" />
+                      <p className="text-xs text-gray-500 mr-1">
+                        Weight :
+                      </p>
+                      <p className="text-xs text-black bg-gray-100 px-2 py-0.5 rounded-md">
+                        {pkg.packageWeight} kg
+                      </p>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex flex-row gap-2">
+
+                <div className="flex gap-3 items-center">
+                  <div
+                    onClick={() => handleNavigate(pkg._id)}
+                    className="rounded-xl border px-2.5 py-1.5 cursor-pointer hover:bg-gray-50 transition-colors text-sm"
+                  >
+                    View
+                  </div>
+
                   <Tooltip text="Delete Package" position="left">
                     <Trash2
-                      className="cursor-pointer text-red-400 hover:text-red-600"
+                      size={18}
+                      className="cursor-pointer text-gray-500 hover:text-red-600 transition-colors"
                       onClick={() => !isDeleting && handleDelete(pkg)}
                     />
                   </Tooltip>
-                  <Tooltip text="Package Details" position="left">
-                    <ChevronRight
-                      className="cursor-pointer"
-                      onClick={() => handleNavigate(pkg._id)}
-                    />
-                  </Tooltip>
                 </div>
-              </div>
+              </Card>
             ))}
+          </div>
+
+          <div className="mt-4">
+            <PaginationSection
+              count={packagesPagination.totalItems}
+              currentPage={detailsPagination.page}
+              totalPages={Math.max(1, packagesPagination.totalPages)}
+              limit={detailsPagination.limit}
+              visibleCount={packages.length}
+              setPage={setDetailsPage}
+              setLimit={setDetailsLimit}
+              loading={isLoadingPackages}
+            />
           </div>
         </div>
       )}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Plus, X, Eye, EyeOff, Loader2, ChevronDown } from "lucide-react";
 import { useBranch } from "../store/useBranchStore";
+import { axiosInstance } from "../lib/axios";
 
 // Country data with flags and codes
 const countries = [
@@ -107,11 +108,9 @@ const InputLine = ({
         onChange={onChange}
         placeholder={placeholder}
         disabled={disabled}
-        className={`w-full focus:outline-none px-4 py-2 border-b ${
-          error ? "border-red-500" : "border-gray-500"
-        } focus:border-black focus:border-b-2 ${
-          disabled ? "bg-gray-100 cursor-not-allowed text-gray-500" : ""
-        }`}
+        className={`w-full focus:outline-none px-4 py-2 border-b ${error ? "border-red-500" : "border-gray-500"
+          } focus:border-black focus:border-b-2 ${disabled ? "bg-gray-100 cursor-not-allowed text-gray-500" : ""
+          }`}
       />
       {error && <span className="text-red-500 text-xs mt-1">{error}</span>}
     </div>
@@ -147,11 +146,9 @@ const CountryDropdown = ({
       <label className="text-gray-400 text-[12px]">{label}</label>
       <div className="relative">
         <div
-          className={`w-full cursor-pointer flex items-center justify-between px-4 py-2 border-b ${
-            error ? "border-red-500" : "border-gray-500"
-          } focus-within:border-black focus-within:border-b-2 ${
-            disabled ? "bg-gray-100 cursor-not-allowed" : ""
-          }`}
+          className={`w-full cursor-pointer flex items-center justify-between px-4 py-2 border-b ${error ? "border-red-500" : "border-gray-500"
+            } focus-within:border-black focus-within:border-b-2 ${disabled ? "bg-gray-100 cursor-not-allowed" : ""
+            }`}
           onClick={() => !disabled && setIsOpen(!isOpen)}
         >
           <div className="flex items-center gap-2">
@@ -220,6 +217,7 @@ const CreateBranch = ({
   const [branchName, setBranchName] = useState("");
   const [countryCode, setCountryCode] = useState("");
   const [administrators, setAdministrators] = useState([]);
+  const [privileges, setPrivileges] = useState([]);
   const [errors, setErrors] = useState({});
 
   const {
@@ -230,40 +228,12 @@ const CreateBranch = ({
     resetStates,
   } = useBranch();
 
-  const roles = [
-    "ship_cargo_admin",
-    "air_cargo_admin",
-    "bl",
-    "Invoice",
-    "approve",
-  ];
-
-  const parseAdminRoles = (adminRoles) => {
-    if (!adminRoles) return [];
-
-    if (Array.isArray(adminRoles)) {
-      return adminRoles;
-    }
-
-    if (typeof adminRoles === "string") {
-      return adminRoles
-        .split(",")
-        .map((role) => role.trim())
-        .filter((role) => role);
-    }
-
-    if (typeof adminRoles === "object") {
-      if (adminRoles.roles && Array.isArray(adminRoles.roles)) {
-        return adminRoles.roles;
-      }
-      if (adminRoles.roleList && Array.isArray(adminRoles.roleList)) {
-        return adminRoles.roleList;
-      }
-    }
-
-    console.warn("Unable to parse adminRoles:", adminRoles);
-    return [];
-  };
+  useEffect(() => {
+    axiosInstance
+      .get("/privilege")
+      .then((res) => setPrivileges(res.data?.data || []))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (editMode && editData) {
@@ -271,15 +241,12 @@ const CreateBranch = ({
       setCountryCode(editData.countryCode || "");
 
       if (editData.admin) {
-        const adminRoles = parseAdminRoles(editData.admin.adminRoles);
-
         const adminData = {
           id: editData.admin._id || Date.now(),
-          roles: adminRoles,
+          privilege: editData.admin.privilege?._id || editData.admin.privilege || "",
           name: editData.admin.username || "",
           password: "",
           showPassword: false,
-          showRoleDropdown: false,
         };
         setAdministrators([adminData]);
       }
@@ -289,11 +256,10 @@ const CreateBranch = ({
   const handleAddAdmin = () => {
     const newAdmin = {
       id: Date.now(),
-      roles: [],
+      privilege: "",
       name: "",
       password: "",
       showPassword: false,
-      showRoleDropdown: false,
     };
     setAdministrators([...administrators, newAdmin]);
   };
@@ -303,7 +269,7 @@ const CreateBranch = ({
     const newErrors = { ...errors };
     delete newErrors[`admin_${id}_name`];
     delete newErrors[`admin_${id}_password`];
-    delete newErrors[`admin_${id}_roles`];
+    delete newErrors[`admin_${id}_privilege`];
     setErrors(newErrors);
   };
 
@@ -314,41 +280,6 @@ const CreateBranch = ({
           ? { ...admin, showPassword: !admin.showPassword }
           : admin
       )
-    );
-  };
-
-  const handleRoleChange = (adminId, role) => {
-    setAdministrators(
-      administrators.map((admin) => {
-        if (admin.id === adminId) {
-          const updatedRoles = admin.roles.includes(role)
-            ? admin.roles.filter((r) => r !== role)
-            : [...admin.roles, role];
-          return { ...admin, roles: updatedRoles };
-        }
-        return admin;
-      })
-    );
-
-    if (errors[`admin_${adminId}_roles`]) {
-      setErrors((prev) => ({
-        ...prev,
-        [`admin_${adminId}_roles`]: null,
-      }));
-    }
-  };
-
-  const removeRole = (adminId, roleToRemove) => {
-    setAdministrators(
-      administrators.map((admin) => {
-        if (admin.id === adminId) {
-          const updatedRoles = admin.roles.filter(
-            (role) => role !== roleToRemove
-          );
-          return { ...admin, roles: updatedRoles };
-        }
-        return admin;
-      })
     );
   };
 
@@ -365,16 +296,6 @@ const CreateBranch = ({
         [`admin_${adminId}_${field}`]: null,
       }));
     }
-  };
-
-  const toggleRoleDropdown = (adminId) => {
-    setAdministrators(
-      administrators.map((admin) =>
-        admin.id === adminId
-          ? { ...admin, showRoleDropdown: !admin.showRoleDropdown }
-          : admin
-      )
-    );
   };
 
   const validateForm = () => {
@@ -404,8 +325,8 @@ const CreateBranch = ({
           "Password must be at least 8 characters";
       }
 
-      if (admin.roles.length === 0) {
-        newErrors[`admin_${admin.id}_roles`] = "At least one role is required";
+      if (!admin.privilege) {
+        newErrors[`admin_${admin.id}_privilege`] = "Privilege is required";
       }
     });
 
@@ -427,7 +348,7 @@ const CreateBranch = ({
             id: admin.id,
             username: admin.name,
             password: admin.password || undefined,
-            adminRoles: admin.roles.join(","),
+            privilege: admin.privilege,
           }));
 
           await onEditComplete({
@@ -440,7 +361,7 @@ const CreateBranch = ({
         const formattedAdmins = administrators.map((admin) => ({
           username: admin.name,
           password: admin.password,
-          adminRoles: admin.roles.join(","),
+          privilege: admin.privilege,
         }));
 
         await createBranchWithAdmins({
@@ -561,87 +482,32 @@ const CreateBranch = ({
             )}
 
             <div className="grid grid-cols-3 gap-6 mb-4">
-              <div className="relative">
+              <div className="flex flex-col">
                 <label className="text-gray-400 text-[12px] block mb-1">
-                  Role
+                  Privilege
                 </label>
-                <div className="relative">
-                  <div
-                    className={`w-full cursor-pointer flex items-center justify-between min-h-[40px] px-4 py-2 border-b ${
-                      errors[`admin_${admin.id}_roles`]
-                        ? "border-red-500"
-                        : "border-gray-500"
-                    } focus-within:border-black focus-within:border-b-2`}
-                    onClick={() => !isLoading && toggleRoleDropdown(admin.id)}
-                  >
-                    <div className="flex gap-1 flex-1 items-center flex-wrap">
-                      {admin.roles.length > 0 ? (
-                        admin.roles.map((role) => (
-                          <span
-                            key={role}
-                            className="inline-flex items-center bg-blue-100 text-blue-600 px-2 py-1 rounded text-xs whitespace-nowrap mb-1"
-                          >
-                            {role}
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (!isLoading) removeRole(admin.id, role);
-                              }}
-                              className="ml-1 hover:text-blue-800"
-                              disabled={isLoading}
-                            >
-                              <X size={12} />
-                            </button>
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-gray-400 text-sm">
-                          Select roles
-                        </span>
-                      )}
-                    </div>
-                    <svg
-                      className={`w-4 h-4 transition-transform ml-2 flex-shrink-0 ${
-                        admin.showRoleDropdown ? "rotate-180" : ""
-                      }`}
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M19 9l-7 7-7-7"
-                      />
-                    </svg>
-                  </div>
-
-                  {admin.showRoleDropdown && (
-                    <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg">
-                      <div className="p-2">
-                        {roles.map((role) => (
-                          <label
-                            key={role}
-                            className="flex items-center py-2 px-3 hover:bg-gray-50 cursor-pointer rounded"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={admin.roles.includes(role)}
-                              onChange={() => handleRoleChange(admin.id, role)}
-                              className="mr-3 w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                              disabled={isLoading}
-                            />
-                            {role}
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-                {errors[`admin_${admin.id}_roles`] && (
+                <select
+                  value={admin.privilege || ""}
+                  onChange={(e) =>
+                    updateAdminField(admin.id, "privilege", e.target.value)
+                  }
+                  disabled={isLoading}
+                  className={`w-full rounded-lg border px-3 py-2 text-sm bg-white focus:outline-none ${
+                    errors[`admin_${admin.id}_privilege`]
+                      ? "border-red-500"
+                      : "border-gray-300 focus:border-blue-600"
+                  }`}
+                >
+                  <option value="">Select privilege</option>
+                  {privileges.map((privilege) => (
+                    <option key={privilege._id} value={privilege._id}>
+                      {privilege.name}
+                    </option>
+                  ))}
+                </select>
+                {errors[`admin_${admin.id}_privilege`] && (
                   <span className="text-red-500 text-xs mt-1">
-                    {errors[`admin_${admin.id}_roles`]}
+                    {errors[`admin_${admin.id}_privilege`]}
                   </span>
                 )}
               </div>
@@ -675,11 +541,10 @@ const CreateBranch = ({
                       onChange={(e) =>
                         updateAdminField(admin.id, "password", e.target.value)
                       }
-                      className={`w-full focus:outline-none px-4 py-2 pr-12 border-b ${
-                        errors[`admin_${admin.id}_password`]
-                          ? "border-red-500"
-                          : "border-gray-500"
-                      } focus:border-black focus:border-b-2`}
+                      className={`w-full focus:outline-none px-4 py-2 pr-12 border-b ${errors[`admin_${admin.id}_password`]
+                        ? "border-red-500"
+                        : "border-gray-500"
+                        } focus:border-black focus:border-b-2`}
                     />
                     <button
                       type="button"
@@ -731,8 +596,8 @@ const CreateBranch = ({
                 ? "Updating..."
                 : "Creating..."
               : editMode
-              ? "UPDATE"
-              : "SAVE"
+                ? "UPDATE"
+                : "SAVE"
           }
           onClick={handleSave}
           disabled={isLoading}

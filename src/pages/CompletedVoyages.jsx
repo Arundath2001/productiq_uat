@@ -1,24 +1,27 @@
-import React, { useEffect, useState } from "react";
+import { PaginationSection } from "../components/TwdTable/PaginationSection";
+import { Card } from "../components/ui/Card";
+import { useEffect, useState } from "react";
 import PageHeader from "../components/PageHeader";
 import { useVoyageStore } from "../store/useVoyageStore.js";
 import CreateVoyage from "../components/CreateVoyage.jsx";
 import { useNavigate } from "react-router-dom";
-import { FaCalendarCheck, FaExclamationCircle, } from "react-icons/fa";
+import { FaCalendarCheck, FaTrash } from "react-icons/fa";
 import ConfirmAlert from "../components/ConfirmAlert.jsx";
 import images from "../lib/images.js";
 import VoyageStatusForm from "../components/VoyageStatusForm.jsx";
 import { useAuthStore } from "../store/useAuthStore.js";
-import { Pencil, 
+import {
   AlertTriangle,
   Calendar,
   CheckCircle,
   Loader,
   TruckIcon,
- } from "lucide-react";
+} from "lucide-react";
 
 const CompletedVoyages = () => {
   const {
     completedVoyages,
+    completedPagination,
     getCompletedVoyages,
     deleteVoyage,
     updateCompletedVyageStatus,
@@ -38,10 +41,21 @@ const CompletedVoyages = () => {
   const [endDate, setEndDate] = useState("");
 
   const navigate = useNavigate();
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(25);
+  const query = { page, limit, search: searchQuery, fromDate: startDate, toDate: endDate };
 
   useEffect(() => {
-    getCompletedVoyages(authUser.branchId);
-  }, [authUser.branchId]);
+    if (authUser?.branchId) getCompletedVoyages(authUser.branchId, {
+      page, limit, search: searchQuery, fromDate: startDate, toDate: endDate,
+    });
+  }, [authUser?.branchId, page, limit, searchQuery, startDate, endDate, getCompletedVoyages]);
+
+  useEffect(() => {
+    if (!isVoyagesLoading && page > Math.max(1, completedPagination.totalPages)) {
+      setPage(Math.max(1, completedPagination.totalPages));
+    }
+  }, [page, isVoyagesLoading, completedPagination.totalPages]);
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
@@ -78,7 +92,7 @@ const CompletedVoyages = () => {
 
       setShowVoyageForm(false);
 
-      await getCompletedVoyages();
+      await getCompletedVoyages(authUser.branchId, query);
 
       setSelectedVoyageData(null);
     } catch (error) {
@@ -97,23 +111,12 @@ const CompletedVoyages = () => {
       }));
 
       setShowConfirm(false);
+      await getCompletedVoyages(authUser.branchId, query);
     }
   };
 
-  const filteredVoyages = completedVoyages.filter((voyage) => {
-    const matchesSearch = voyage.voyageName
-      .toLowerCase()
-      .includes(searchQuery.toLowerCase());
 
-    const voyageDate = new Date(voyage.createdAt);
-    const isWithinDateRange =
-      (!startDate || voyageDate >= new Date(startDate)) &&
-      (!endDate || voyageDate <= new Date(endDate));
-
-    return matchesSearch && isWithinDateRange;
-  });
-
-  if (isVoyagesLoading) {
+  if (isVoyagesLoading && completedVoyages.length === 0) {
     return (
       <div className="flex justify-center items-center h-screen">
         <Loader className="animate-spin size-10" />
@@ -125,24 +128,25 @@ const CompletedVoyages = () => {
     <div>
       <PageHeader
         mainHead="Completed Voyages"
-        subText={`${completedVoyages.length} voyages`}
+        subText={`${completedPagination.totalItems} voyages`}
         searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
+        setSearchQuery={(value) => { setSearchQuery(value); setPage(1); }}
         showDateFilter={true}
         startDate={startDate}
-        setStartDate={setStartDate}
+        setStartDate={(value) => { setStartDate(value); setPage(1); }}
         endDate={endDate}
-        setEndDate={setEndDate}
+        setEndDate={(value) => { setEndDate(value); setPage(1); }}
         placeholder="Search by voyage name..."
       />
 
+      {isVoyagesLoading && <p role="status" className="mt-3 text-sm text-gray-500">Updating voyages...</p>}
       <div className="mt-4">
-        {filteredVoyages.length > 0 ? (
+        {completedVoyages.length > 0 ? (
           <div>
-            {filteredVoyages.map((voyage, index) => (
-              <div
-                key={index}
-                className="flex rounded-xl items-center shadow-sm justify-between bg-white px-4 py-2.5 mb-2.5"
+            {completedVoyages.map((voyage) => (
+              <Card
+                key={voyage._id}
+                className="flex items-center justify-between px-4 py-2.5 mb-2.5 transition-shadow duration-200 hover:shadow-md"
               >
                 <div className="flex-col">
                   <div className="flex items-center flex-wrap gap-2">
@@ -155,21 +159,18 @@ const CompletedVoyages = () => {
                     {voyage.trackingStatus && (
                       <div
                         className={`flex gap-0.5 px-2 py-0.5 rounded-full 
-      ${
-        voyage.trackingStatus === "delayed"
-          ? "bg-yellow-100 text-yellow-600"
-          : ""
-      }
-      ${
-        voyage.trackingStatus === "dispatched"
-          ? "bg-blue-100 text-blue-600"
-          : ""
-      }
-      ${
-        voyage.trackingStatus === "received"
-          ? "bg-green-100 text-green-600"
-          : ""
-      }`}
+      ${voyage.trackingStatus === "delayed"
+                            ? "bg-yellow-100 text-yellow-600"
+                            : ""
+                          }
+      ${voyage.trackingStatus === "dispatched"
+                            ? "bg-blue-100 text-blue-600"
+                            : ""
+                          }
+      ${voyage.trackingStatus === "received"
+                            ? "bg-green-100 text-green-600"
+                            : ""
+                          }`}
                       >
                         {voyage.trackingStatus === "delayed" && (
                           <AlertTriangle size={15} strokeWidth={3} />
@@ -190,7 +191,7 @@ const CompletedVoyages = () => {
 
                   <div className="flex items-center mt-1 space-x-3">
                     <div className="flex items-center">
-                      <Calendar size={12}  className="mr-0.5" />
+                      <Calendar size={12} color="gray" className="mr-0.5" />
                       <p className="text-xs text-gray-500 mr-1">
                         Expected Date :
                       </p>
@@ -232,17 +233,17 @@ const CompletedVoyages = () => {
                     className="cursor-pointer"
                     onClick={() => handleShowForm(voyage._id)}
                   >
-                    <FaCalendarCheck  />
+                    <FaCalendarCheck color="gray" />
                   </div>
 
                   <div
                     className="cursor-pointer"
                     onClick={() => handleShowConfirm(voyage._id)}
                   >
-                    <Trash2 size={18} className="text-gray-500 hover:text-red-500 cursor-pointer transition-colors"   />
+                    <FaTrash color="gray" />
                   </div>
                 </div>
-              </div>
+              </Card>
             ))}
           </div>
         ) : (
@@ -258,6 +259,15 @@ const CompletedVoyages = () => {
             <p className="text-sm text-gray-500">Try to export a new voyage.</p>
           </div>
         )}
+      </div>
+
+      <div className="mt-4">
+        <PaginationSection count={completedPagination.totalItems}
+          currentPage={page} totalPages={completedPagination.totalPages}
+          limit={limit} visibleCount={completedVoyages.length}
+          setPage={setPage} setLimit={(value) => { setLimit(value); setPage(1); }}
+          loading={isVoyagesLoading}
+        />
       </div>
 
       {showVoyageForm && (

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import PageHeader from "../../components/PageHeader";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useSeaVoyageStore } from "../../store/useSeaVoyageStore";
@@ -7,7 +7,6 @@ import {
   Calendar,
   CheckCircle,
   Eye,
-  Loader,
   Ship,
   TruckIcon,
 } from "lucide-react";
@@ -15,6 +14,8 @@ import EmptyState from "../../components/EmptyState";
 import { useNavigate } from "react-router-dom";
 import { FaCalendarCheck } from "react-icons/fa";
 import VoyageStatusForm from "../../components/VoyageStatusForm";
+import { PaginationSection } from "../../components/TwdTable/PaginationSection";
+import { Skeleton } from "../../components/TwdTable/ui";
 
 const CompletedSeaVoyage = () => {
   const { authUser } = useAuthStore();
@@ -23,7 +24,6 @@ const CompletedSeaVoyage = () => {
     seaVoyages,
     seaVoyageError,
     paginationData,
-    seaVoyageLoadMore,
     seaVoyageLoading,
     resetVoyages,
     updateCompletedVoyageStatus,
@@ -32,13 +32,21 @@ const CompletedSeaVoyage = () => {
   const navigate = useNavigate();
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [selectedVoyageData, setSelectedVoyageData] = useState(null);
   const [showVoyageForm, setShowVoyageForm] = useState(false);
 
   useEffect(() => {
     resetVoyages();
-    getSeaVoyages("completed", false, 1, searchQuery);
-  }, [authUser.branchId, searchQuery]);
+    setPage(1);
+  }, [authUser?.branchId, resetVoyages]);
+
+  useEffect(() => {
+    if (authUser?.branchId) {
+      getSeaVoyages("completed", false, page, searchQuery, limit);
+    }
+  }, [authUser?.branchId, page, limit, searchQuery, getSeaVoyages]);
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
@@ -72,7 +80,7 @@ const CompletedSeaVoyage = () => {
 
       setShowVoyageForm(false);
 
-      await getSeaVoyages();
+      await getSeaVoyages("completed", false, page, searchQuery, limit);
 
       setSelectedVoyageData(null);
     } catch (error) {
@@ -81,10 +89,38 @@ const CompletedSeaVoyage = () => {
   };
 
   const renderContent = () => {
-    if (seaVoyageLoading && seaVoyages.length === 0) {
+    if (seaVoyageError) {
+      return <p role="alert" className="mt-4 text-sm text-red-600">{seaVoyageError}</p>;
+    }
+    if (seaVoyageLoading) {
       return (
-        <div className="flex justify-center items-center h-[90vh]">
-          <Loader className="size-8 animate-spin" />
+        <div className="mt-4" role="status" aria-label="Loading completed sea voyages">
+          <span className="sr-only">Loading completed sea voyages...</span>
+          <div aria-hidden="true">
+            {Array.from({ length: Math.min(limit, 10) }, (_, index) => (
+              <div
+                key={index}
+                className="mb-2.5 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white px-4 py-3 shadow-sm"
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <Skeleton className="size-9 shrink-0 rounded-lg" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="h-4 w-48 max-w-full" />
+                      <Skeleton className="hidden h-5 w-20 rounded-full sm:block" />
+                    </div>
+                    <Skeleton className="h-3 w-28" />
+                    <Skeleton className="h-3 w-44 max-w-full" />
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Skeleton className="hidden h-3 w-36 lg:block" />
+                  <Skeleton className="h-8 w-20 rounded-xl" />
+                  <Skeleton className="size-5 rounded" />
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       );
     }
@@ -237,9 +273,24 @@ const CompletedSeaVoyage = () => {
         subText={`${paginationData.totalItems} ${
           paginationData.totalItems > 1 ? "voyages" : "voyage"
         }`}
+        searchQuery={searchQuery}
+        setSearchQuery={(value) => { setSearchQuery(value); setPage(1); }}
       />
 
       {renderContent()}
+
+      <div className="mt-4">
+        <PaginationSection
+          count={paginationData.totalItems}
+          currentPage={page}
+          totalPages={paginationData.totalPages}
+          limit={limit}
+          visibleCount={seaVoyages.length}
+          setPage={setPage}
+          setLimit={(value) => { setLimit(value); setPage(1); }}
+          loading={seaVoyageLoading}
+        />
+      </div>
 
       {showVoyageForm && (
         <div className="fixed inset-0 flex items-center justify-center bg-[#B9B9B969] bg-opacity-50 z-50">

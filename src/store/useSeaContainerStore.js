@@ -22,7 +22,7 @@ export const useSeaContainerStore = create((set, get) => ({
         hasPrevPage: false,
     },
 
-    getSeaContainers: async (seaVoyageId, status, page = 1, loadMore = false, search = "") => {
+    getSeaContainers: async (seaVoyageId, status, page = 1, loadMore = false, search = "", limit = 10, signal) => {
 
         if (loadMore) {
             set({ seaContainerLoadMore: true });
@@ -32,7 +32,8 @@ export const useSeaContainerStore = create((set, get) => ({
 
         try {
 
-            const response = await axiosInstance.get(`/sea-container/sea-voyage/${seaVoyageId}?page=${page}&status=${status}&search=${search}`);
+            const response = await axiosInstance.get(`/sea-container/sea-voyage/${seaVoyageId}`, { params: { page, status, search, limit }, signal });
+            if (signal?.aborted) return;
 
             const { seaContainers, pagination, seaVoyage } = response.data;
 
@@ -46,6 +47,7 @@ export const useSeaContainerStore = create((set, get) => ({
             });
 
         } catch (error) {
+            if (signal?.aborted) return;
             const errorMessage = error.response?.data?.message || "Failed to fetch containers";
 
             set({
@@ -57,14 +59,14 @@ export const useSeaContainerStore = create((set, get) => ({
         }
     },
 
-    createSeaContainer: async (containerData) => {
+    createSeaContainer: async (containerData, { page = 1, limit = 10, search = "", status = "pending" } = {}) => {
         set({ isCreating: true });
         try {
             const response = await axiosInstance.post('/sea-container/create', containerData);
 
             if (response.data.success) {
                 toast.success(response.data.message || "Sea-container created successfully!");
-                await get().getSeaContainers(containerData.seaVoyageId, "pending");
+                await get().getSeaContainers(containerData.seaVoyageId, status, page, false, search, limit);
             }
 
             set({ isCreating: false });

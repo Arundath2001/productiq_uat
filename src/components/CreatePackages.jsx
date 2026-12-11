@@ -13,17 +13,43 @@ import {
 import Tooltip from "./Tooltip";
 import CreatePackageForm from "./CreatePackageForm";
 import { useAuthStore } from "../store/useAuthStore";
+import { PaginationSection } from "./TwdTable/PaginationSection";
+import { usePackage } from "../store/usePackageStore";
 
 const CreatePackages = () => {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
   const [selectedGoni, setSelectedGoni] = useState(null);
-  const { goniDetails, isLoading, error, getGonies, deleteGoni } = useGoni();
+  const { goniDetails, goniPagination, isLoading, error, getGonies, deleteGoni } = useGoni();
   const { authUser } = useAuthStore();
+  const {
+    createdPagination,
+    setCreatedPage,
+    setCreatedLimit,
+    createdSearch,
+  } = usePackage();
 
   useEffect(() => {
-    getGonies(authUser.branchId);
-  }, [authUser]);
+    if (authUser?.branchId) {
+      getGonies(authUser.branchId, {
+        page: createdPagination.page,
+        limit: createdPagination.limit,
+        search: createdSearch,
+      });
+    }
+  }, [
+    authUser?.branchId,
+    createdPagination.page,
+    createdPagination.limit,
+    createdSearch,
+    getGonies,
+  ]);
+
+  useEffect(() => {
+    if (!isLoading && createdPagination.page > Math.max(1, goniPagination.totalPages)) {
+      setCreatedPage(Math.max(1, goniPagination.totalPages));
+    }
+  }, [createdPagination.page, isLoading, goniPagination.totalPages, setCreatedPage]);
 
   const handleDeleteGoni = (goni) => {
     setSelectedGoni(goni);
@@ -55,55 +81,65 @@ const CreatePackages = () => {
     return `${day}-${month}-${year}`;
   };
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <Loader className="size-8 animate-spin text-blue-500" />
-      </div>
-    );
-  }
-
   return (
     <div>
       <div className="mt-5">
-        {goniDetails && goniDetails.length > 0 ? (
-          goniDetails.map((goni) => (
-            <div
-              key={goni._id}
-              className="flex items-center rounded-xl bg-white shadow-sm px-4 py-2 mb-2.5 justify-between cursor-pointer  hover:shadow-gray-400"
-            >
-              <div className="">
-                <p className="font-medium">{goni.goniName}</p>
-                <div className="mt-1 flex items-center">
-                  <span className="text-xs text-gray-500 mr-1">Company : </span>{" "}
-                  <span className="text-sm font-medium text-blue-600 bg-blue-50 px-1 py-0.5 rounded-md">
-                    {goni?.companyId?.companyCode}
-                  </span>
+        {isLoading ? (
+          <div className="flex items-center justify-center py-20">
+            <Loader className="size-8 animate-spin text-blue-500" />
+          </div>
+        ) : goniDetails && goniDetails.length > 0 ? (
+          <>
+            {goniDetails.map((goni) => (
+              <div
+                key={goni._id}
+                className="flex items-center rounded-xl bg-white shadow-sm px-4 py-2 mb-2.5 justify-between cursor-pointer  hover:shadow-gray-400"
+              >
+                <div className="">
+                  <p className="font-medium">{goni.goniName}</p>
+                  <div className="mt-1 flex items-center">
+                    <span className="text-xs text-gray-500 mr-1">Company : </span>{" "}
+                    <span className="text-sm font-medium text-blue-600 bg-blue-50 px-1 py-0.5 rounded-md">
+                      {goni?.companyId?.companyCode}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <Tooltip text="Edit Package">
+                    <Pencil
+                      size={20}
+                      className="text-gray-500 hover:text-blue-500 cursor-pointer"
+                    />
+                  </Tooltip>
+                  <Tooltip text="Delete Package">
+                    <Trash2
+                      size={20}
+                      className="text-gray-500 hover:text-red-500 cursor-pointer"
+                      onClick={() => handleDeleteGoni(goni)}
+                    />
+                  </Tooltip>
+                  {/* <Tooltip text="View Package">
+                    <ChevronRight
+                      size={20}
+                      className="text-black cursor-pointer"
+                    />
+                  </Tooltip> */}
                 </div>
               </div>
-              <div className="flex items-center gap-2.5">
-                <Tooltip text="Edit Package">
-                  <Pencil
-                    size={20}
-                    className="text-gray-500 hover:text-blue-500 cursor-pointer"
-                  />
-                </Tooltip>
-                <Tooltip text="Delete Package">
-                  <Trash2
-                    size={20}
-                    className="text-gray-500 hover:text-red-500 cursor-pointer"
-                    onClick={() => handleDeleteGoni(goni)}
-                  />
-                </Tooltip>
-                {/* <Tooltip text="View Package">
-                  <ChevronRight
-                    size={20}
-                    className="text-black cursor-pointer"
-                  />
-                </Tooltip> */}
-              </div>
+            ))}
+            <div className="mt-4">
+              <PaginationSection
+                count={goniPagination.totalItems}
+                currentPage={createdPagination.page}
+                totalPages={Math.max(1, goniPagination.totalPages)}
+                limit={createdPagination.limit}
+                visibleCount={goniDetails.length}
+                setPage={setCreatedPage}
+                setLimit={setCreatedLimit}
+                loading={isLoading}
+              />
             </div>
-          ))
+          </>
         ) : (
           <div className="flex flex-col min-h-[70vh] justify-center items-center">
             <PackageX size={64} className="text-gray-400 mb-4" />

@@ -1,13 +1,14 @@
 import { Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import InputLine from "./InputLine";
 import SearchableDropdown from "./SearchableDropdown ";
 import { countries } from "../lib/countries.js";
 import PasswordField from "./PasswordField.jsx";
-import CheckDropdown from "./CheckDropdown.jsx";
 import Tooltip from "./Tooltip.jsx";
 import SquareButton from "./SquareButton.jsx";
 import { useBranch } from "../store/useBranchStore.js";
+import { axiosInstance } from "../lib/axios.js";
+import toast from "react-hot-toast";
 
 const BranchForm = ({ setShowCreateBranch, branchToEdit = null }) => {
   const { createBranchWithAdmins, updateBranch } = useBranch();
@@ -24,12 +25,20 @@ const BranchForm = ({ setShowCreateBranch, branchToEdit = null }) => {
 
   const [showAdministrators, setShowAdministrators] = useState(false);
   const [administrators, setAdministrators] = useState([]);
+  const [privileges, setPrivileges] = useState([]);
+
+  useEffect(() => {
+    axiosInstance
+      .get("/privilege")
+      .then((res) => setPrivileges(res.data?.data || []))
+      .catch(() => toast.error("Unable to load privileges"));
+  }, []);
 
   const handleShowAdministrators = () => {
     setShowAdministrators(true);
 
     setAdministrators([
-      { id: Date.now(), username: "", password: "", adminRoles: [] },
+      { id: Date.now(), username: "", password: "", privilege: "" },
     ]);
   };
 
@@ -44,7 +53,7 @@ const BranchForm = ({ setShowCreateBranch, branchToEdit = null }) => {
   const handleAddAdministrator = () => {
     setAdministrators([
       ...administrators,
-      { id: Date.now(), username: "", password: "", adminRoles: [] },
+      { id: Date.now(), username: "", password: "", privilege: "" },
     ]);
   };
 
@@ -150,13 +159,25 @@ const BranchForm = ({ setShowCreateBranch, branchToEdit = null }) => {
                   </button>
                 </div>
                 <div className="flex gap-2.5 mb-1.5">
-                  <CheckDropdown
-                    label="Role"
-                    placeholder="Select Roles"
-                    onSelectionChange={(roles) =>
-                      updateAdministratorField(admin.id, "adminRoles", roles)
-                    }
-                  />
+                  <div className="w-full flex flex-col">
+                    <label className="text-sm font-medium text-gray-700 mb-1.5">
+                      Privilege
+                    </label>
+                    <select
+                      value={admin.privilege || ""}
+                      onChange={(e) =>
+                        updateAdministratorField(admin.id, "privilege", e.target.value)
+                      }
+                      className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 focus:border-blue-600 focus:outline-none"
+                    >
+                      <option value="">Select privilege</option>
+                      {privileges.map((privilege) => (
+                        <option key={privilege._id} value={privilege._id}>
+                          {privilege.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <InputLine
                     label="Admin Name"
                     placeholder="Enter Admin Name"

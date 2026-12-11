@@ -1,15 +1,29 @@
-import React, { useState, useEffect } from 'react';
+import { PaginationSection } from "../components/TwdTable/PaginationSection";
+import { useState, useEffect } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import { useCompanyStore } from '../store/useCompanyStore.js';
-import { Trash2, Edit, Plus, X, Check, AlertCircle, Pen } from 'lucide-react';
+import { Trash2, Plus, Pen } from 'lucide-react';
 import PageHead from "../components/PageHeader";
 import InputLine from "../components/InputLine";
 import SolidButton from "../components/SolidButton";
 import ConfirmAlert from "../components/ConfirmAlert"; // Import the ConfirmAlert component
 import toast from "react-hot-toast";
 
+interface Company {
+  id: string;
+  _id?: string;
+  companyCode: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: {
+    username: string;
+  } | null;
+}
+
 function CustomerCodeCreation() {
   const {
     companies,
+    companiesPagination,
     isLoading,
     isSubmitting,
     error,
@@ -21,26 +35,27 @@ function CustomerCodeCreation() {
     clearMessages
   } = useCompanyStore();
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(25);
+
   const [isModalOpen, setIsModalOpen] = useState(false);
-  interface Company {
-    id: number;
-    companyCode: string;
-    createdAt: string;
-    updatedAt: string;
-    createdBy?: {
-      username: string;
-    };
-  }
 
   const [editingCompany, setEditingCompany] = useState<Company | null>(null);
   const [companyCode, setCompanyCode] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [companyToDelete, setCompanyToDelete] = useState<Company | null>(null);
 
-  // Load companies on component mount
+  // Load companies on component mount and pagination/search changes
   useEffect(() => {
-    getAllCompanies();
-  }, [getAllCompanies]);
+    getAllCompanies({ page, limit, search: searchQuery });
+  }, [page, limit, searchQuery, getAllCompanies]);
+
+  useEffect(() => {
+    if (!isLoading && page > Math.max(1, companiesPagination.totalPages)) {
+      setPage(Math.max(1, companiesPagination.totalPages));
+    }
+  }, [page, isLoading, companiesPagination.totalPages]);
 
   // Show toast notifications for success/error messages
   useEffect(() => {
@@ -54,7 +69,7 @@ function CustomerCodeCreation() {
     }
   }, [error, successMessage, clearMessages]);
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!companyCode.trim()) {
       toast.error('Customer code is required');
@@ -83,7 +98,7 @@ function CustomerCodeCreation() {
     }
   };
 
-  const handleEdit = (company) => {
+  const handleEdit = (company: Company) => {
     console.log('Edit button clicked for company:', company);
 
     // Validate company object and ID
@@ -98,7 +113,7 @@ function CustomerCodeCreation() {
     setIsModalOpen(true);
   };
 
-  const handleDeleteClick = (company) => {
+  const handleDeleteClick = (company: Company) => {
     if (!company || !company.id) {
       toast.error('Invalid company data');
       console.error('Invalid company object for delete:', company);
@@ -134,11 +149,11 @@ function CustomerCodeCreation() {
     setCompanyCode('');
   };
 
-  const handleChange = (e) => {
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     setCompanyCode(e.target.value);
   };
 
-  const formatDate = (dateString) => {
+  const formatDate = (dateString: string): string => {
     const date = new Date(dateString);
     const day = String(date.getDate()).padStart(2, "0");
     const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -151,13 +166,17 @@ function CustomerCodeCreation() {
       {/* Page Header */}
       <PageHead
         mainHead="Customer Code Management"
-        subText={`${companies.length} Customer Codes`}
+        subText={`${companiesPagination.totalItems} Customer Codes`}
         placeholder="Search by customer code"
+        createButtonText={undefined}
         onCreate={undefined}
         onExport={undefined}
-        searchQuery={undefined}
-        setSearchQuery={undefined}
-        showDateFilter={undefined}
+        searchQuery={searchQuery}
+        setSearchQuery={(value: string) => {
+          setSearchQuery(value);
+          setPage(1);
+        }}
+        showDateFilter={false}
         startDate={undefined}
         setStartDate={undefined}
         endDate={undefined}
@@ -182,7 +201,7 @@ function CustomerCodeCreation() {
 
         {!isLoading && companies.length > 0 && (
           <div className="mt-5">
-            {companies.map((company) => {
+            {companies.map((company: Company) => {
               // Debug: Check if company has proper ID
               if (!company.id) {
                 console.warn('Company without ID found:', company);
@@ -229,6 +248,23 @@ function CustomerCodeCreation() {
         )}
       </div>
 
+      <div className="px-4 pb-6">
+        <PaginationSection
+          count={companiesPagination.totalItems}
+          currentPage={page}
+          totalPages={Math.max(1, companiesPagination.totalPages)}
+          limit={limit}
+          visibleCount={companies.length}
+          setPage={setPage}
+          setLimit={(value: number) => {
+            setLimit(value);
+            setPage(1);
+          }}
+          table={undefined}
+          loading={isLoading}
+        />
+      </div>
+
       {/* Fixed Create Button - Bottom Right */}
       <button
         onClick={() => setIsModalOpen(true)}
@@ -261,11 +297,15 @@ function CustomerCodeCreation() {
                   buttonName="Cancel"
                   variant="outlined"
                   onClick={handleCloseModal}
+                  disabled={isSubmitting}
+                  isLoading={false}
                 />
                 <SolidButton
                   buttonName={isSubmitting ? (editingCompany ? 'Updating...' : 'Creating...') : (editingCompany ? 'Update' : 'Create')}
                   type="submit"
-                  onClick={!companyCode.trim() || isSubmitting ? undefined : undefined}
+                  onClick={undefined}
+                  disabled={!companyCode.trim() || isSubmitting}
+                  isLoading={isSubmitting}
                 />
               </div>
             </form>
@@ -280,6 +320,7 @@ function CustomerCodeCreation() {
             alertInfo={`Do you want to delete the customer code "${companyToDelete?.companyCode}"?`}
             handleClose={handleDeleteCancel}
             handleSubmit={handleDeleteConfirm}
+            isDeleting={isSubmitting}
           />
         </div>
       )}

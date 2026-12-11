@@ -189,9 +189,7 @@ const BranchDetails = () => {
               branchAdmin.map((admin, index) => (
                 <tr key={index} className="hover:bg-gray-50">
                   <td className="border-b px-4 py-1 border-gray-300 font-medium">
-                    {admin.adminRoles && admin.adminRoles.length > 0
-                      ? admin.adminRoles.join(", ")
-                      : "Null"}
+                    {admin.privilege?.name || "-"}
                   </td>
                   <td className="border-b px-4 py-1 border-gray-300 text-sm">
                     {admin.username}

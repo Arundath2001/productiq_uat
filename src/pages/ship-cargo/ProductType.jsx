@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useProductType } from "../../store/useProductTypeStore";
 import PageHeader from "../../components/PageHeader";
-import { Loader2, PackageOpen, Trash2 } from "lucide-react";
+import { PackageOpen, Trash2 } from "lucide-react";
+import { Skeleton } from "../../components/TwdTable/ui";
 import EmptyState from "../../components/EmptyState";
 import InputLine from "../../components/InputLine";
 import SolidButton from "../../components/SolidButton";
@@ -20,17 +21,15 @@ const ProductType = () => {
     productTypes,
     productTypeError,
     productTypeLoading,
-    createError,
     createProductType,
     isCreate,
-    deleteError,
     isDelete,
     deleteProductType,
   } = useProductType();
 
   useEffect(() => {
     getProductType(searchQuery);
-  }, [searchQuery]);
+  }, [searchQuery, getProductType]);
 
   const handleDeleteItem = async () => {
     try {
@@ -52,7 +51,9 @@ const ProductType = () => {
       await createProductType(itemName);
       setItemName("");
       setShowCreateForm(false);
-    } catch (error) {}
+    } catch (error) {
+      console.error("Error creating product type:", error);
+    }
   };
 
   const handleShowConfirm = (itemTypeId, itemName) => {
@@ -69,12 +70,24 @@ const ProductType = () => {
   };
 
   const renderContent = () => {
-    if (productTypeLoading && productTypes.length === 0) {
+    if (productTypeLoading) {
       return (
-        <div className="flex justify-center items-center h-[90vh]">
-          <Loader2 className="size-8 animate-spin" />
+        <div className="mt-4" role="status" aria-label="Loading product types">
+          <span className="sr-only">Loading product types...</span>
+          <div aria-hidden="true">
+            {Array.from({ length: 8 }, (_, index) => (
+              <div key={index} className="mb-2.5 flex items-center justify-between gap-4 rounded-xl bg-white px-4 py-3 shadow-sm">
+                <Skeleton className="h-6 w-48 max-w-full" />
+                <Skeleton className="size-4 shrink-0 rounded" />
+              </div>
+            ))}
+          </div>
         </div>
       );
+    }
+
+    if (productTypeError) {
+      return <p role="alert" className="mt-4 text-sm text-red-600">{productTypeError}</p>;
     }
 
     if (!productTypeLoading && productTypes.length === 0) {

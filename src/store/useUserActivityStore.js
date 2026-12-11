@@ -23,28 +23,32 @@ export const useUserActivityStore = create((set) => ({
     hasPrevPage: false,
   },
   isLoading: false,
+  error: null,
 
   getActivities: async ({
     page = 1,
+    limit = 20,
     search = "",
     module = "",
     action = "",
     startDate = "",
     endDate = "",
-  } = {}) => {
-    set({ isLoading: true });
+  } = {}, signal) => {
+    set({ isLoading: true, error: null });
     try {
       const response = await axiosInstance.get("/user-activity", {
         params: {
           page,
-          limit: 20,
+          limit,
           search,
           module,
           action,
           startDate,
           endDate,
         },
+        signal,
       });
+      if (signal?.aborted) return;
       set({
         activities: response.data.activities,
         pagination: response.data.pagination,
@@ -52,11 +56,13 @@ export const useUserActivityStore = create((set) => ({
         availableFilters: response.data.filters,
       });
     } catch (error) {
+      if (signal?.aborted) return;
+      set({ error: error.response?.data?.message || "Failed to fetch user activities" });
       toast.error(
         error.response?.data?.message || "Failed to fetch user activities"
       );
     } finally {
-      set({ isLoading: false });
+      if (!signal?.aborted) set({ isLoading: false });
     }
   },
 }));

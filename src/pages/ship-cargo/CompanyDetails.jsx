@@ -1,27 +1,29 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import PageHeader from "../../components/PageHeader";
 import { useNavigate, useParams } from "react-router-dom";
 import { useSeaBatchAssign } from "../../store/useSeaBatchAssign";
 import { Building2, Eye } from "lucide-react";
-import Pagination from "../../components/Pagination";
+import { PaginationSection } from "../../components/TwdTable/PaginationSection";
+import SeaListSkeleton from "../../components/SeaListSkeleton";
 
 const CompanyDetails = () => {
   const { seaContainerId, status = "active" } = useParams();
   const navigate = useNavigate();
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
 
   const {
     seaCompanies,
     seaCompaniesError,
-    seaCompaniesLoadMore,
     seaCompaniesLoading,
-    paginationData,
+    companiesPagination: paginationData,
     getSeaCompaniesByBatchAssign,
     seaContainerDetails,
   } = useSeaBatchAssign();
 
-  const companyStatus = status === "pending" ? "active" : "completed";
+  const companyStatus = status === "completed" ? "completed" : "active";
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
@@ -31,17 +33,12 @@ const CompanyDetails = () => {
     return `${day}-${month}-${year}`;
   };
 
+  useEffect(() => { setPage(1); }, [seaContainerId, companyStatus]);
   useEffect(() => {
-    if (seaContainerId) {
-      getSeaCompaniesByBatchAssign(
-        seaContainerId,
-        companyStatus,
-        1,
-        false,
-        searchQuery
-      );
-    }
-  }, [seaContainerId, searchQuery]);
+    const controller = new AbortController();
+    if (seaContainerId) getSeaCompaniesByBatchAssign(seaContainerId, companyStatus, page, false, searchQuery, limit, controller.signal);
+    return () => controller.abort();
+  }, [seaContainerId, companyStatus, page, limit, searchQuery, getSeaCompaniesByBatchAssign]);
 
   const handleViewClick = (companyCode, seaContainerId) => {
     navigate(
@@ -49,17 +46,11 @@ const CompanyDetails = () => {
     );
   };
 
-  const handlePageChange = (page) => {
-    getSeaCompaniesByBatchAssign(
-      seaContainerId,
-      companyStatus,
-      page,
-      false,
-      searchQuery
-    );
-  };
 
   const renderContent = () => {
+    if (seaCompaniesLoading) return <SeaListSkeleton limit={limit} label="Loading companies" />;
+    if (seaCompaniesError) return <p role="alert" className="mt-4 text-sm text-red-600">{seaCompaniesError}</p>;
+    if (!seaCompanies.length) return <p className="py-12 text-center text-sm text-gray-500">No companies match this container or search.</p>;
     return (
       <div className="mt-4">
         {seaCompanies.map((company) => (
@@ -116,22 +107,15 @@ const CompanyDetails = () => {
           paginationData.totalItems > 1 ? "companies" : "company"
         } `}
         searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
+        setSearchQuery={(value) => { setSearchQuery(value); setPage(1); }}
       />
       {renderContent()}
 
-      {paginationData.totalItems > 10 && (
-        <div className="mt-4">
-          <Pagination
-            currentPage={paginationData.currentPage}
-            totalPages={paginationData.totalPages}
-            totalItems={paginationData.totalItems}
-            hasPrevPage={paginationData.hasPrevPage}
-            hasNextPage={paginationData.hasNextPage}
-            onPageChange={handlePageChange}
-          />
-        </div>
-      )}
+      <div className="mt-4">
+        <PaginationSection count={paginationData.totalItems} currentPage={page} totalPages={paginationData.totalPages}
+          limit={limit} visibleCount={seaCompanies.length} setPage={setPage}
+          setLimit={(value) => { setLimit(value); setPage(1); }} loading={seaCompaniesLoading} />
+      </div>
     </div>
   );
 };

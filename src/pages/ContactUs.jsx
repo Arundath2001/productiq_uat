@@ -24,17 +24,17 @@ const ContactUs = () => {
 
   const validateForm = () => {
     const errors = {};
-    
+
     if (!formData.name.trim()) {
       errors.name = 'Name is required';
     }
-    
+
     if (!formData.email.trim()) {
       errors.email = 'Email is required';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
       errors.email = 'Please enter a valid email address';
     }
-    
+
     if (!formData.phone.trim()) {
       errors.phone = 'Phone number is required';
     } else {
@@ -50,17 +50,17 @@ const ContactUs = () => {
         }
       }
     }
-    
+
     if (!formData.message.trim()) {
       errors.message = 'Message is required';
     }
-    
+
     return errors;
   };
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    
+
     // Format phone number as user types
     let formattedValue = value;
     if (name === 'phone') {
@@ -72,7 +72,7 @@ const ContactUs = () => {
         formattedValue = formattedValue.replace(/[^0-9]/g, '');
       }
     }
-    
+
     setFormData(prev => ({
       ...prev,
       [name]: formattedValue
@@ -94,7 +94,7 @@ const ContactUs = () => {
   const handleSubmit = async () => {
     const errors = validateForm();
     setFormErrors(errors);
-    
+
     if (Object.keys(errors).length > 0) {
       return;
     }
@@ -162,10 +162,10 @@ const ContactUs = () => {
           <div className="flex items-center">
             <img
               src={images.logo}
-              alt={`${import.meta.env.VITE_APP_NAME || 'Aswaq Forwarder'} Logo`}
+              alt="Aswaq Forwarder Logo"
               className="h-12 w-12 object-contain rounded-full shadow-sm mr-3"
             />
-            <span className="text-xl font-bold text-gray-900">{import.meta.env.VITE_APP_NAME || "Aswaq Forwarder"}</span>
+            <span className="text-xl font-bold text-gray-900">Aswaq Forwarder</span>
           </div>
         </div>
       </nav>
@@ -200,9 +200,8 @@ const ContactUs = () => {
                 value={formData.name}
                 onChange={handleInputChange}
                 placeholder="Enter your name"
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none ${
-                  formErrors.name ? 'border-red-300 bg-red-50' : 'border-gray-300'
-                }`}
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none ${formErrors.name ? 'border-red-300 bg-red-50' : 'border-gray-300'
+                  }`}
                 disabled={isSubmitting}
                 required
               />
@@ -221,9 +220,8 @@ const ContactUs = () => {
                 value={formData.email}
                 onChange={handleInputChange}
                 placeholder="Enter your email"
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none ${
-                  formErrors.email ? 'border-red-300 bg-red-50' : 'border-gray-300'
-                }`}
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none ${formErrors.email ? 'border-red-300 bg-red-50' : 'border-gray-300'
+                  }`}
                 disabled={isSubmitting}
                 required
               />
@@ -242,9 +240,8 @@ const ContactUs = () => {
                 value={formData.phone}
                 onChange={handleInputChange}
                 placeholder="e.g., +971521634640 or 5551234567"
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none ${
-                  formErrors.phone ? 'border-red-300 bg-red-50' : 'border-gray-300'
-                }`}
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none ${formErrors.phone ? 'border-red-300 bg-red-50' : 'border-gray-300'
+                  }`}
                 disabled={isSubmitting}
                 required
               />
@@ -263,9 +260,8 @@ const ContactUs = () => {
                 onChange={handleInputChange}
                 placeholder="Enter your message"
                 rows={5}
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none resize-none ${
-                  formErrors.message ? 'border-red-300 bg-red-50' : 'border-gray-300'
-                }`}
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none resize-none ${formErrors.message ? 'border-red-300 bg-red-50' : 'border-gray-300'
+                  }`}
                 disabled={isSubmitting}
                 required
               />
@@ -308,8 +304,8 @@ const ContactUs = () => {
 
       {/* Footer */}
       <footer className="bg-white border-t border-gray-200 py-8">
-        <div className="border-t border-gray-100 py-6 text-center">
-          <p className="text-gray-500 text-sm">© {currentYear} {import.meta.env.VITE_APP_NAME || "Aswaq Forwarder"}. All rights reserved.</p>
+        <div className="max-w-7xl mx-auto px-6 text-center">
+          <p className="text-gray-500 text-sm">© {currentYear} Aswaq Forwarder. All rights reserved.</p>
         </div>
       </footer>
     </div>

@@ -4,18 +4,33 @@ import toast from "react-hot-toast";
 
 export const useGoni = create((set, get) => ({
     goniDetails: [],
+    goniPagination: {
+        currentPage: 1,
+        totalPages: 1,
+        totalItems: 0,
+        itemsPerPage: 25,
+    },
+    lastQuery: { page: 1, limit: 25 },
     isLoading: true,
     error: null,
 
-    getGonies: async (branchId) => {
+    getGonies: async (branchId, query = { page: 1, limit: 25 }) => {
 
-        set({ isLoading: true });
+        set({ isLoading: true, lastQuery: query });
 
         try {
-            const response = await axiosInstance.get(`/goni/${branchId}/goni-details`);
+            const response = await axiosInstance.get(`/goni/${branchId}/goni-details`, {
+                params: query,
+            });
 
             set({
                 goniDetails: response.data.gonies,
+                goniPagination: response.data.pagination || {
+                    currentPage: query.page || 1,
+                    totalPages: 1,
+                    totalItems: response.data.gonies?.length || 0,
+                    itemsPerPage: query.limit || 25,
+                },
                 isLoading: false,
                 error: null
             });
@@ -44,7 +59,7 @@ export const useGoni = create((set, get) => ({
 
             const response = await axiosInstance.post('/goni/create', goniData);
 
-            await get().getGonies(goniData.branchId);
+            await get().getGonies(goniData.branchId, get().lastQuery);
 
             set({
                 isLoading: false,
@@ -73,7 +88,7 @@ export const useGoni = create((set, get) => ({
         try {
             const response = await axiosInstance.delete(`/goni/${goniId}/delete`);
 
-            await get().getGonies(branchId);
+            await get().getGonies(branchId, get().lastQuery);
 
             set({
                 isLoading: false,

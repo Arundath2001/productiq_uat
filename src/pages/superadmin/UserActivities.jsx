@@ -18,7 +18,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import Pagination from "../../components/Pagination.jsx";
+import TwdTable from "../../components/TwdTable";
 import { useUserActivityStore } from "../../store/useUserActivityStore.js";
 
 const moduleConfig = {
@@ -152,6 +152,7 @@ const UserActivities = () => {
     availableFilters,
     pagination,
     isLoading,
+    error,
     getActivities,
   } = useUserActivityStore();
 
@@ -163,20 +164,26 @@ const UserActivities = () => {
     endDate: "",
   });
 
+  const [tableQuery, setTableQuery] = useState({ page: 1, limit: 20 });
+  const [refresh, setRefresh] = useState(0);
+
   const query = useMemo(() => ({ ...filters }), [filters]);
 
   useEffect(() => {
+    const controller = new AbortController();
     const timer = setTimeout(() => {
-      getActivities({ page: 1, ...query });
+      getActivities({ ...tableQuery, ...query }, controller.signal);
     }, 300);
-    return () => clearTimeout(timer);
-  }, [query, getActivities]);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [query, tableQuery, refresh, getActivities]);
 
   const updateFilter = (name, value) => {
     setFilters((current) => ({ ...current, [name]: value }));
+    setTableQuery((current) => ({ ...current, page: 1 }));
   };
 
   const clearFilters = () => {
+    setTableQuery((current) => ({ ...current, page: 1 }));
     setFilters({
       search: "",
       module: "",
@@ -201,6 +208,92 @@ const UserActivities = () => {
       minute: "2-digit",
       second: "2-digit",
     });
+
+  const columns = [
+    { field: "actor", label: "User", render: ({ row }) => {
+      const activity = row.original;
+      const actorName = activity.actor?.username || activity.actorSnapshot?.username || "System";
+      return <div className="min-w-32">
+                        <div className="flex items-center gap-3">
+                          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-800 to-indigo-800 text-xs font-semibold text-white shadow-sm">
+                            {actorName.slice(0, 2).toUpperCase()}
+                          </div>
+                          <div>
+                            <p className="font-medium text-slate-900">{actorName}</p>
+                            <p className="mt-0.5 text-xs capitalize text-slate-500">
+                              {activity.actorSnapshot?.privilegeName ||
+                                activity.actorSnapshot?.privilegeCode?.replaceAll("_", " ") ||
+                                activity.actor?.privilege?.name ||
+                                activity.actorSnapshot?.role ||
+                                "system"}
+                            </p>
+                          </div>
+                        </div>
+                      </div>;
+    } },
+    { field: "action", label: "Action", render: ({ row }) => {
+      const activity = row.original;
+      const action = actionConfig[activity.action] || { label: titleCase(activity.action), icon: Activity, color: "bg-slate-100 text-slate-700" }; const ActionIcon = action.icon;
+      return <div className="min-w-32">
+                        <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium ${action.color}`}>
+                          <ActionIcon className="size-3.5" />
+                          {action.label}
+                        </span>
+                      </div>;
+    } },
+    { field: "module", label: "Module", render: ({ row }) => {
+      const activity = row.original;
+      const module = moduleConfig[activity.module] || { label: titleCase(activity.module), icon: Activity, color: "bg-slate-100 text-slate-700 ring-slate-200" }; const ModuleIcon = module.icon;
+      return <div className="min-w-32">
+                        <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium ring-1 ${module.color}`}>
+                          <ModuleIcon className="size-3.5" />
+                          {module.label}
+                        </span>
+                      </div>;
+    } },
+    { field: "context", label: "Context", render: ({ row }) => {
+      const activity = row.original;
+
+      return <div className="min-w-32">
+                        <p className="font-medium text-slate-800">
+                          {activity.voyageNumber
+                            ? `Voyage ${activity.voyageNumber}`
+                            : activity.metadata?.loginType
+                              ? titleCase(`${activity.metadata.loginType} portal`)
+                              : "-"}
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {activity.branchId?.branchName || "Global access"}
+                        </p>
+                      </div>;
+    } },
+    { field: "description", label: "Activity Details", render: ({ row }) => {
+      const activity = row.original;
+
+      return <div className="min-w-64 max-w-md whitespace-normal">
+                        <p className="leading-5 text-slate-700">
+                          {activity.description}
+                        </p>
+                        {activity.ipAddress && (
+                          <p className="mt-1 truncate text-[11px] text-slate-400">
+                            IP: {activity.ipAddress}
+                          </p>
+                        )}
+                      </div>;
+    } },
+    { field: "createdAt", label: "Date & Time", render: ({ row }) => {
+      const activity = row.original;
+
+      return <div className="whitespace-nowrap">
+                        <p className="font-medium text-slate-700">
+                          {formatDate(activity.createdAt)}
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {formatTime(activity.createdAt)}
+                        </p>
+                      </div>;
+    } },
+  ];
 
   const statCards = [
     {
@@ -259,7 +352,7 @@ const UserActivities = () => {
           </div>
           <button
             type="button"
-            onClick={() => getActivities({ page: pagination.currentPage, ...query })}
+            onClick={() => setRefresh((value) => value + 1)}
             disabled={isLoading}
             title="Refresh activity"
             className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-600 shadow-sm transition hover:border-indigo-200 hover:text-indigo-600 disabled:opacity-60"
@@ -386,130 +479,16 @@ const UserActivities = () => {
           </div>
         </div>
 
-        {isLoading ? (
-          <div className="flex min-h-80 flex-col items-center justify-center text-slate-500">
-            <RefreshCw className="mb-3 size-8 animate-spin text-indigo-600" />
-            <p className="text-sm">Loading activity intelligence...</p>
-          </div>
-        ) : activities.length === 0 ? (
-          <div className="flex min-h-80 flex-col items-center justify-center text-slate-500">
-            <div className="mb-3 rounded-2xl bg-slate-100 p-4">
-              <Activity className="size-8 text-slate-400" />
-            </div>
-            <p className="font-medium text-slate-700">No activity found</p>
-            <p className="mt-1 text-sm">Try adjusting the current filters.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/80 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  <th className="px-5 py-3.5">User</th>
-                  <th className="px-4 py-3.5">Action</th>
-                  <th className="px-4 py-3.5">Module</th>
-                  <th className="px-4 py-3.5">Context</th>
-                  <th className="px-4 py-3.5">Activity Details</th>
-                  <th className="px-5 py-3.5 text-right">Date & Time</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {activities.map((activity) => {
-                  const actorName =
-                    activity.actor?.username ||
-                    activity.actorSnapshot?.username ||
-                    "System";
-                  const module = moduleConfig[activity.module] || {
-                    label: titleCase(activity.module),
-                    icon: Activity,
-                    color: "bg-slate-100 text-slate-700 ring-slate-200",
-                  };
-                  const action = actionConfig[activity.action] || {
-                    label: titleCase(activity.action),
-                    icon: Activity,
-                    color: "bg-slate-100 text-slate-700",
-                  };
-                  const ModuleIcon = module.icon;
-                  const ActionIcon = action.icon;
-
-                  return (
-                    <tr
-                      key={activity._id}
-                      className="group transition hover:bg-indigo-50/30"
-                    >
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-800 to-indigo-800 text-xs font-semibold text-white shadow-sm">
-                            {actorName.slice(0, 2).toUpperCase()}
-                          </div>
-                          <div>
-                            <p className="font-medium text-slate-900">{actorName}</p>
-                            <p className="mt-0.5 text-xs capitalize text-slate-500">
-                              {activity.actorSnapshot?.adminRoles?.[0]?.replaceAll("_", " ") ||
-                                activity.actorSnapshot?.role ||
-                                "system"}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-4">
-                        <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium ${action.color}`}>
-                          <ActionIcon className="size-3.5" />
-                          {action.label}
-                        </span>
-                      </td>
-                      <td className="px-4 py-4">
-                        <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium ring-1 ${module.color}`}>
-                          <ModuleIcon className="size-3.5" />
-                          {module.label}
-                        </span>
-                      </td>
-                      <td className="px-4 py-4">
-                        <p className="font-medium text-slate-800">
-                          {activity.voyageNumber
-                            ? `Voyage ${activity.voyageNumber}`
-                            : activity.metadata?.loginType
-                              ? titleCase(`${activity.metadata.loginType} portal`)
-                              : "-"}
-                        </p>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          {activity.branchId?.branchName || "Global access"}
-                        </p>
-                      </td>
-                      <td className="max-w-md px-4 py-4">
-                        <p className="leading-5 text-slate-700">
-                          {activity.description}
-                        </p>
-                        {activity.ipAddress && (
-                          <p className="mt-1 truncate text-[11px] text-slate-400">
-                            IP: {activity.ipAddress}
-                          </p>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-4 text-right">
-                        <p className="font-medium text-slate-700">
-                          {formatDate(activity.createdAt)}
-                        </p>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          {formatTime(activity.createdAt)}
-                        </p>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {pagination.totalPages > 0 && (
-        <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200/80 shadow-sm">
-          <Pagination
-            {...pagination}
-            onPageChange={(page) => getActivities({ page, ...query })}
-          />
+        {error && <p role="alert" className="px-5 py-3 text-sm text-red-600">{error}</p>}
+        <div className="p-4">
+          <TwdTable key={JSON.stringify(filters)} data={{ columns, rows: isLoading || error ? [] : activities }}
+            count={pagination.totalItems} defaultLimit={tableQuery.limit} initialRender={false}
+            loading={isLoading} toolbar={false} showViewSwitcher={false}
+            handleFilterChange={(_filters, page, limit) => {
+              setTableQuery((current) => current.page === page && current.limit === limit ? current : { page, limit });
+            }} />
         </div>
-      )}
+      </div>
     </div>
   );
 };

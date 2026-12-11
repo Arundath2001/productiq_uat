@@ -50,8 +50,8 @@ export const exportVoyageData = async (data, voyageName = null, voyageId = null,
             return name;
         };
 
-        const isMix = item.goniCompanyCode === "ALL COMPANY" || 
-                      (item.goniName && (item.goniName.includes("MIX") || item.goniName.includes("M/M") || item.goniName.includes("T/M") || (item.goniCompanyCode && item.goniCompanyCode !== company)));
+        const isMix = item.goniCompanyCode === "ALL COMPANY" ||
+            (item.goniName && (item.goniName.includes("MIX") || item.goniName.includes("M/M") || item.goniName.includes("T/M") || (item.goniCompanyCode && item.goniCompanyCode !== company)));
 
         const mixNameKey = isMix && item.goniName ? formatMixGoniName(item.goniName, item.goniNumber) : null;
 
@@ -173,7 +173,6 @@ export const exportVoyageData = async (data, voyageName = null, voyageId = null,
         { key: 'totalNoCtn', width: 18 }
     ];
 
-    // Helper functions for formatting dates
     const formatDateDDMMYYYY = (d) => {
         if (!d) {
             const today = new Date();
@@ -192,7 +191,6 @@ export const exportVoyageData = async (data, voyageName = null, voyageId = null,
         return `${String(date.getDate()).padStart(2, "0")}-${String(date.getMonth() + 1).padStart(2, "0")}-${yy}`;
     };
 
-    // Extract voyage metadata
     const rawAirline = voyageDetails?.airlineId?.airlineName || voyageDetails?.airlineName || "FLY DUBAI";
     const airlineUpper = rawAirline.toString().toUpperCase();
 
@@ -219,7 +217,6 @@ export const exportVoyageData = async (data, voyageName = null, voyageId = null,
     const etaLandingText = etaFormatted ? `ETA: ${etaFormatted} LANDING: ${airportUpper}` : `LANDING: ${airportUpper}`;
 
     // --- ROW 1: TOP HEADER BAR ---
-    // A1:F1 for English (Left aligned), G1:L1 for Arabic (Right aligned)
     worksheet.mergeCells('A1:F1');
     const cellA1 = worksheet.getCell('A1');
     cellA1.value = `BY AIR - ${airlineUpper}`;
@@ -246,7 +243,6 @@ export const exportVoyageData = async (data, voyageName = null, voyageId = null,
     }
 
     // --- ROW 2: VOYAGE METADATA ---
-    // Cell 1 (A2:C2): DATE (تاريخ) : 15/09/2026
     worksheet.mergeCells('A2:C2');
     const cellA2 = worksheet.getCell('A2');
     cellA2.value = {
@@ -257,21 +253,18 @@ export const exportVoyageData = async (data, voyageName = null, voyageId = null,
     };
     cellA2.alignment = { horizontal: 'left', vertical: 'middle' };
 
-    // Cell 2 (D2:G2): ETA & LANDING AIRPORT (RED text)
     worksheet.mergeCells('D2:G2');
     const cellD2 = worksheet.getCell('D2');
     cellD2.value = etaLandingText;
     cellD2.font = { bold: true, size: 10, name: 'Calibri', color: { argb: 'FFFF0000' } };
     cellD2.alignment = { horizontal: 'center', vertical: 'middle' };
 
-    // Cell 3 (H2:J2): VOYAGE NUMBER Label
     worksheet.mergeCells('H2:J2');
     const cellH2 = worksheet.getCell('H2');
     cellH2.value = 'VOYAGE NUMBER (رقم الرحلة) : ';
     cellH2.font = { bold: true, underline: true, size: 10, name: 'Calibri' };
     cellH2.alignment = { horizontal: 'right', vertical: 'middle' };
 
-    // Cell 4 (K2:L2): Voyage Number Value
     worksheet.mergeCells('K2:L2');
     const cellK2 = worksheet.getCell('K2');
     cellK2.value = voyageNum;
@@ -312,16 +305,14 @@ export const exportVoyageData = async (data, voyageName = null, voyageId = null,
     headerRow.height = 75;
 
     headerRow.eachCell((cell, colNumber) => {
-        let fontColor = 'FF000000'; // Default black
+        let fontColor = 'FF000000';
 
-        // Red color for price and shipping cost columns
         if (colNumber === 9 || colNumber === 10) {
-            fontColor = 'FFFF0000'; // Red
+            fontColor = 'FFFF0000';
         }
 
-        // Green color only for TOTAL NO OF CTN (column 12)
         if (colNumber === 12) {
-            fontColor = 'FF008000'; // Green
+            fontColor = 'FF008000';
         }
 
         cell.font = {
@@ -346,15 +337,14 @@ export const exportVoyageData = async (data, voyageName = null, voyageId = null,
         cell.fill = {
             type: 'pattern',
             pattern: 'solid',
-            fgColor: { argb: 'FFFFFFFF' } // White background for all
+            fgColor: { argb: 'FFFFFFFF' }
         };
     });
 
     let currentCompany = null;
     let serialNumber = 1;
-    let dataRowCount = 1; // Track data rows for formula references
 
-    filteredData.forEach((item, index) => {
+    filteredData.forEach((item) => {
         const isNewCompany = currentCompany !== item.clientCompany;
 
         if (isNewCompany && currentCompany !== null) {
@@ -471,25 +461,20 @@ export const exportVoyageData = async (data, voyageName = null, voyageId = null,
 
         dataRow.height = 25;
 
-        // Merge cells C and D (partNo and desc)
         worksheet.mergeCells(`C${dataRow.number}:D${dataRow.number}`);
 
-        // Add formula to shipping cost column (column J, which is column 10)
         const shippingCostCell = dataRow.getCell(10);
         shippingCostCell.value = {
             formula: `IF(ISNUMBER(I${dataRow.number}), H${dataRow.number}*I${dataRow.number}, 0)`,
             result: 0
         };
 
-        // Add 3-decimal format to weight column (column H, which is column 8)
         const weightCell = dataRow.getCell(8);
         weightCell.numFmt = '#,##0.000';
 
-        // Add currency format to price per kg column (column I, which is column 9)
         const pricePerKgCell = dataRow.getCell(9);
         pricePerKgCell.numFmt = '$#,##0.00';
 
-        // Add currency format to shipping cost column (column J, which is column 10)
         shippingCostCell.numFmt = '$#,##0.00';
 
         dataRow.eachCell((cell, colNumber) => {
@@ -507,16 +492,14 @@ export const exportVoyageData = async (data, voyageName = null, voyageId = null,
             };
 
             let fontSize = 10;
-            let fontColor = 'FF000000'; // Default black
+            let fontColor = 'FF000000';
 
-            // Red color for price and shipping cost columns
             if (colNumber === 9 || colNumber === 10) {
-                fontColor = 'FFFF0000'; // Red
+                fontColor = 'FFFF0000';
             }
 
-            // Green color only for TOTAL NO OF CTN (column 12)
             if (colNumber === 12) {
-                fontColor = 'FF008000'; // Green
+                fontColor = 'FF008000';
             }
 
             cell.font = {
@@ -527,24 +510,21 @@ export const exportVoyageData = async (data, voyageName = null, voyageId = null,
         });
     });
 
-    // --- BOTTOM SUMMARY ROWS (FULL TABLE WIDTH: COLUMNS 1 TO 12) ---
+    // --- BOTTOM SUMMARY ROWS ---
     const startDataRow = 4;
     const endDataRow = worksheet.lastRow ? worksheet.lastRow.number : 3;
 
     if (endDataRow >= startDataRow) {
-        // 1. TOTAL WEIGHT & TOTAL SHIPPING COST ROW
         const totalWeightRow = worksheet.addRow([]);
         const totalWeightRowNum = totalWeightRow.number;
         totalWeightRow.height = 28;
 
-        // Merge A to G (Cols 1-7) for TOTAL WEIGHT label
         worksheet.mergeCells(`A${totalWeightRowNum}:G${totalWeightRowNum}`);
         const totalWeightLabelCell = worksheet.getCell(`A${totalWeightRowNum}`);
         totalWeightLabelCell.value = 'TOTAL WEIGHT';
         totalWeightLabelCell.font = { bold: true, size: 10, name: 'Calibri' };
         totalWeightLabelCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
-        // Column H (Col 8: Total Weight SUM)
         const totalWeightSumCell = worksheet.getCell(`H${totalWeightRowNum}`);
         totalWeightSumCell.value = {
             formula: `SUM(H${startDataRow}:H${endDataRow})`,
@@ -554,11 +534,9 @@ export const exportVoyageData = async (data, voyageName = null, voyageId = null,
         totalWeightSumCell.font = { bold: true, size: 10, name: 'Calibri' };
         totalWeightSumCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
-        // Column I (Col 9: empty)
         const emptyColI = worksheet.getCell(`I${totalWeightRowNum}`);
         emptyColI.value = '';
 
-        // Column J (Col 10: Total Shipping Cost SUM)
         const totalShippingSumCell = worksheet.getCell(`J${totalWeightRowNum}`);
         totalShippingSumCell.value = {
             formula: `SUM(J${startDataRow}:J${endDataRow})`,
@@ -568,12 +546,10 @@ export const exportVoyageData = async (data, voyageName = null, voyageId = null,
         totalShippingSumCell.font = { bold: true, size: 10, name: 'Calibri', color: { argb: 'FFFF0000' } };
         totalShippingSumCell.alignment = { horizontal: 'right', vertical: 'middle' };
 
-        // Merge K to L (Cols 11-12: empty right side to fill full table width)
         worksheet.mergeCells(`K${totalWeightRowNum}:L${totalWeightRowNum}`);
         const emptyRightCell = worksheet.getCell(`K${totalWeightRowNum}`);
         emptyRightCell.value = '';
 
-        // Apply borders for Total Weight row (Cols 1 to 12)
         for (let col = 1; col <= 12; col++) {
             const cell = worksheet.getCell(totalWeightRowNum, col);
             cell.border = {
@@ -584,7 +560,6 @@ export const exportVoyageData = async (data, voyageName = null, voyageId = null,
             };
         }
 
-        // 2. TOTAL PACKAGE ROW (Cols 1 to 12)
         const allGonies = new Set();
         data.forEach(item => {
             if (item.goniNumber != null) allGonies.add(item.goniNumber.toString());
@@ -596,14 +571,12 @@ export const exportVoyageData = async (data, voyageName = null, voyageId = null,
         const totalPkgRowNum = totalPkgRow.number;
         totalPkgRow.height = 25;
 
-        // Merge A to G (Cols 1-7) for TOTAL PACKAGE label
         worksheet.mergeCells(`A${totalPkgRowNum}:G${totalPkgRowNum}`);
         const totalPkgCell = worksheet.getCell(`A${totalPkgRowNum}`);
         totalPkgCell.value = 'TOTAL PACKAGE (مجموعة كاملة)';
         totalPkgCell.font = { bold: true, size: 10, name: 'Calibri' };
         totalPkgCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
-        // Merge H to L (Cols 8-12) for TOTAL PACKAGE count
         worksheet.mergeCells(`H${totalPkgRowNum}:L${totalPkgRowNum}`);
         const totalCountCell = worksheet.getCell(`H${totalPkgRowNum}`);
         totalCountCell.value = `TOTAL PACKAGES = ${totalPkgCount}`;

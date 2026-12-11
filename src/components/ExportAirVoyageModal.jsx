@@ -27,13 +27,15 @@ const ExportAirVoyageModal = ({ onClose, onConfirm, currentVoyageInfo, isExporti
 
   useEffect(() => {
     if (currentVoyageInfo) {
-      const airlineId = typeof currentVoyageInfo.airlineId === 'object' 
-        ? currentVoyageInfo.airlineId?._id 
-        : currentVoyageInfo.airlineId || "";
+      const airlineId =
+        typeof currentVoyageInfo.airlineId === "object"
+          ? currentVoyageInfo.airlineId?._id
+          : currentVoyageInfo.airlineId || "";
 
-      const landingAirportId = typeof currentVoyageInfo.landingAirportId === 'object' 
-        ? currentVoyageInfo.landingAirportId?._id 
-        : currentVoyageInfo.landingAirportId || "";
+      const landingAirportId =
+        typeof currentVoyageInfo.landingAirportId === "object"
+          ? currentVoyageInfo.landingAirportId?._id
+          : currentVoyageInfo.landingAirportId || "";
 
       let etaStr = "";
       if (currentVoyageInfo.eta) {
@@ -45,8 +47,8 @@ const ExportAirVoyageModal = ({ onClose, onConfirm, currentVoyageInfo, isExporti
 
       setExportData({
         eta: etaStr,
-        landingAirportId: landingAirportId,
-        airlineId: airlineId,
+        landingAirportId,
+        airlineId,
       });
     }
   }, [currentVoyageInfo]);
@@ -61,19 +63,21 @@ const ExportAirVoyageModal = ({ onClose, onConfirm, currentVoyageInfo, isExporti
     name: airline.airlineName,
   }));
 
-  const selectedAirlineOption = airlineOptions.find(opt => opt._id === exportData.airlineId);
-  const selectedAirportOption = airportOptions.find(opt => opt._id === exportData.landingAirportId);
+  const selectedAirlineOption =
+    airlineOptions.find((opt) => opt._id === exportData.airlineId) || null;
+  const selectedAirportOption =
+    airportOptions.find((opt) => opt._id === exportData.landingAirportId) || null;
 
   const handleAirportSelect = (selectedAirport) => {
-    setExportData(prev => ({ ...prev, landingAirportId: selectedAirport._id }));
+    setExportData((prev) => ({ ...prev, landingAirportId: selectedAirport?._id || "" }));
   };
 
   const handleAirlineSelect = (selectedAirline) => {
-    setExportData(prev => ({ ...prev, airlineId: selectedAirline._id }));
+    setExportData((prev) => ({ ...prev, airlineId: selectedAirline?._id || "" }));
   };
 
   const handleChange = (e) => {
-    setExportData(prev => ({ ...prev, [e.target.name]: e.target.value }));
+    setExportData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
   const handleSubmit = (e) => {

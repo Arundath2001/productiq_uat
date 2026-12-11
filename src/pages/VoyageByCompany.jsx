@@ -1,39 +1,34 @@
-import React, { useEffect, useState } from "react";
+import { useVoyageOptions } from "../hooks/useVoyageOptions";
+import { useEffect, useState } from "react";
+import { Eye, Search } from "lucide-react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useVoyageStore } from "../store/useVoyageStore.js";
-import { Building, Loader } from "lucide-react";
+
 import PageHeader from "../components/PageHeader";
-import images from "../lib/images.js";
 import { exportVoyageData } from "../lib/excel.js";
 import ConfirmAlert from "../components/ConfirmAlert.jsx";
-import { useVoyagesV2 } from "../store/useVoyagesV2.js";
-import EmptyState from "../components/EmptyState.jsx";
-import Pagination from "../components/Pagination.jsx";
 import ExportAirVoyageModal from "../components/ExportAirVoyageModal.jsx";
+import { useVoyagesV2 } from "../store/useVoyagesV2.js";
+import TwdTable from "../components/TwdTable";
+
 
 const VoyageByCompany = () => {
   const { voyageId } = useParams();
   const navigate = useNavigate();
 
   const [showExportConfirm, setShowExportConfirm] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [showCloseVoyageConfirm, setShowCloseVoyageConfirm] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [tableQuery, setTableQuery] = useState({ page: 1, limit: 25, query: {} });
+  const optionState = useVoyageOptions(`/options/company?voyageId=${encodeURIComponent(voyageId)}`);
 
-  const {
-    companiesSummary,
-    isCompaniesSummaryLoading,
-    getCompaniesSummaryByVoyage,
-    exportVoyage,
-    closeVoyage,
-    getAllPendingVoyageProducts,
-  } = useVoyageStore();
+  const { closeVoyage, exportVoyage, getAllPendingVoyageProducts } = useVoyageStore();
 
   const {
     getCompanyDetailsByVoyage,
     companyDetails,
-    companyError,
-    companyLoadMore,
     companyLoading,
     paginationData,
     totalCompanies,
@@ -43,9 +38,24 @@ const VoyageByCompany = () => {
 
   useEffect(() => {
     if (voyageId) {
-      getCompanyDetailsByVoyage(voyageId, "pending", 1, false, searchQuery);
+      getCompanyDetailsByVoyage(
+        voyageId,
+        "pending",
+        tableQuery.page,
+        false,
+        searchQuery,
+        tableQuery.limit,
+        tableQuery.query
+      );
     }
-  }, [voyageId, searchQuery]);
+  }, [
+    voyageId,
+    searchQuery,
+    tableQuery.page,
+    tableQuery.limit,
+    tableQuery.query,
+    getCompanyDetailsByVoyage,
+  ]);
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
@@ -68,24 +78,34 @@ const VoyageByCompany = () => {
 
   const confirmExport = async (eta, landingAirportId, airlineId) => {
     try {
-      const allProducts = await getAllPendingVoyageProducts(voyageId);
+      setIsExporting(true);
+      const exportResult = await exportVoyage(voyageId, { eta, landingAirportId, airlineId });
+      const productsToExport =
+        exportResult?.products?.length
+          ? exportResult.products
+          : await getAllPendingVoyageProducts(voyageId);
 
-      if (!allProducts || allProducts.length === 0) {
+      if (!productsToExport || productsToExport.length === 0) {
         alert("No products found for this voyage. Export cancelled.");
         setShowExportConfirm(false);
         return;
       }
 
-      const exportResult = await exportVoyage(voyageId, { eta, landingAirportId, airlineId });
       const voyageDetails = exportResult?.voyageInfo || currentVoyageInfo;
-
-      exportVoyageData(allProducts, voyageDetails?.voyageName || currentVoyageInfo?.voyageName, voyageId, voyageDetails);
+      exportVoyageData(
+        productsToExport,
+        voyageDetails?.voyageName || currentVoyageInfo?.voyageName,
+        voyageId,
+        voyageDetails
+      );
 
       setShowExportConfirm(false);
     } catch (error) {
       console.error("Export failed:", error);
       alert(`Export failed: ${error.message}`);
       setShowExportConfirm(false);
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -101,69 +121,6 @@ const VoyageByCompany = () => {
     }
   };
 
-  const handlePageChange = (page) => {
-    getCompanyDetailsByVoyage(voyageId, "pending", page, false, searchQuery);
-  };
-
-  const renderContent = () => {
-    if (companyLoading && companyDetails.length === 0) {
-      return (
-        <div className="flex justify-center items-center h-[90vh]">
-          <Loader className="size-8 animate-spin" />
-        </div>
-      );
-    }
-
-    if (!companyLoading && companyDetails.length === 0) {
-      return (
-        <div className="flex justify-center items-center min-h-[calc(100vh-200px)]">
-          <EmptyState
-            Icon={Building}
-            title="No company details found"
-            description={
-              searchQuery
-                ? "No company match your search criteria. Try adjusting your filters."
-                : "Upload the company details to view and manage the data."
-            }
-          />
-        </div>
-      );
-    }
-
-    return (
-      <div className="mt-4">
-        {companyDetails.map((company, index) => (
-          <div
-            key={index}
-            className="flex rounded-xl items-center justify-between bg-white px-4 py-2.5 mb-2.5"
-          >
-            <div className="flex flex-col">
-              <p className="text-black text-sm font-medium">
-                {company.companyCode}
-              </p>
-              <p className="text-gray-600 text-xs">
-                {company.itemCount} Items | Weight: {company.totalWeight}kg
-              </p>
-            </div>
-
-            <div className="flex gap-3 items-center">
-              <p className="text-sm text-gray-600">
-                Latest Upload: {formatDate(company.latestUpload)}
-              </p>
-
-              <div
-                onClick={() => handleViewClick(company.companyCode)}
-                className="rounded-xl border px-2.5 py-1.5 cursor-pointer hover:bg-gray-50 transition-colors"
-              >
-                View
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  };
-
   return (
     <div>
       <PageHeader
@@ -172,24 +129,61 @@ const VoyageByCompany = () => {
         weight={`${totalVoyageWeight}`}
         onExport={handleExport}
         onCloseVoyage={handleCloseVoyage}
-        searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
+        showSearch={false}
       />
 
-      {renderContent()}
-
-      {totalCompanies > 10 && (
-        <div className="mt-4">
-          <Pagination
-            currentPage={paginationData.currentPage}
-            totalPages={paginationData.totalPages}
-            totalItems={totalCompanies}
-            hasPrevPage={paginationData.hasPrevPage}
-            hasNextPage={paginationData.hasNextPage}
-            onPageChange={handlePageChange}
-          />
-        </div>
-      )}
+      {optionState.error && <p role="alert" className="mt-2 text-sm text-red-600">Unable to load filter options: {optionState.error}</p>}
+      <div className="mt-4">
+        <TwdTable
+          defaultView="grid"
+          lineCards
+          defaultLimit={tableQuery.limit}
+          initialRender={false}
+          loading={companyLoading}
+          onSortChange={() => {}}
+          facedFilter={[
+            { type: "text", name: "search", icon: Search, placeholder: "Search company code..." },
+            { type: "select", name: "selected", title: "Company", isMulti: true, options: optionState.options },
+            { type: "select", name: "order", title: "Sort", options: [
+              { value: "companyCode:asc", label: "Company A–Z" },
+              { value: "companyCode:desc", label: "Company Z–A" },
+              { value: "latestUpload:desc", label: "Latest upload" },
+              { value: "latestUpload:asc", label: "Oldest upload" },
+            ] },
+          ]}
+          count={totalCompanies}
+          data={{
+            columns: [
+              { label: "Company", field: "companyCode", enableSorting: true },
+              { label: "Items", field: "itemCount", enableSorting: true },
+              { label: "Weight (kg)", field: "totalWeight", enableSorting: true },
+              { label: "Latest Upload", field: "latestUpload", enableSorting: true, type: "date" },
+              { label: "Actions", field: "actions", actions: [{ icon: <Eye size={16} />, tooltip: true, tooltipContent: "View company", onClick: ({ doc }) => handleViewClick(doc.companyCode) }] },
+            ],
+            rows: companyDetails.map((company) => ({ ...company, _id: company.companyCode })),
+          }}
+          handleFilterChange={(filters, page, limit, sort) => {
+            setSearchQuery(filters.search || "");
+            const [sortBy, sortByIn] = (filters.order || "").split(":");
+            setTableQuery({ page, limit, query: {
+              selected: (filters.selected || []).join(","),
+              sortBy: sort.sortBy || sortBy || "",
+              sortByIn: sort.sortByIn || sortByIn || "",
+            } });
+          }}
+        >
+          {({ doc }) => (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><p className="text-sm font-semibold">{doc.companyCode}</p>
+                <p className="text-xs text-gray-600">{doc.itemCount} Items | Weight: {doc.totalWeight}kg</p></div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-gray-600">Latest Upload: {formatDate(doc.latestUpload)}</p>
+                <button onClick={() => handleViewClick(doc.companyCode)} className="rounded-xl border px-2.5 py-1.5 text-sm cursor-pointer hover:bg-gray-50">View</button>
+              </div>
+            </div>
+          )}
+        </TwdTable>
+      </div>
 
       {showExportConfirm && (
         <div className="fixed inset-0 flex items-center justify-center bg-[#B9B9B969] bg-opacity-50 z-50">
@@ -197,6 +191,7 @@ const VoyageByCompany = () => {
             onClose={() => setShowExportConfirm(false)}
             onConfirm={confirmExport}
             currentVoyageInfo={currentVoyageInfo}
+            isExporting={isExporting}
           />
         </div>
       )}

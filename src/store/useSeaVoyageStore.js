@@ -33,14 +33,16 @@ export const useSeaVoyageStore = create((set, get) => ({
         })
     },
 
-    getSeaVoyages: async (status, loadMore = false, page = 1, search = "") => {
+    getSeaVoyages: async (status, loadMore = false, page = 1, search = "", limit = 10) => {
         if (loadMore) {
             set({ seaVoyageLoadMore: true });
         } else {
             set({ seaVoyageLoading: true, seaVoyageError: null });
         }
         try {
-            const response = await axiosInstance.get(`/sea-voyage?status=${status}&page=${page}&search=${search}`);
+            const response = await axiosInstance.get("/sea-voyage", {
+                params: { status, page, search, limit },
+            });
 
             const { seaVoyages, pagination } = response.data;
 
@@ -86,7 +88,7 @@ export const useSeaVoyageStore = create((set, get) => ({
         }
     },
 
-    createSeaVoyage: async (voyageData) => {
+    createSeaVoyage: async (voyageData, { page = 1, limit = 10, search = "" } = {}) => {
         set({ isCreating: true, seaVoyageError: null });
         try {
             const seaVoyageData = {
@@ -102,7 +104,7 @@ export const useSeaVoyageStore = create((set, get) => ({
             if (response.data.success) {
                 toast.success(response.data.message || "Sea voyage created successfully");
 
-                await get().getSeaVoyages("pending");
+                await get().getSeaVoyages("pending", false, page, search, limit);
             }
 
             set({ isCreating: false });

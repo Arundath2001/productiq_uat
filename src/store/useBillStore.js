@@ -4,6 +4,9 @@ import { axiosInstance } from "../lib/axios.js";
 export const useBillStore = create((set) => ({
     billData: {},
     bills: [],
+    billsLoading: false,
+    billsError: null,
+    billsPagination: { currentPage: 1, totalPages: 0, totalItems: 0, itemsPerPage: 25 },
     editingBill: null,
 
     manifestLoading: false,
@@ -24,13 +27,16 @@ export const useBillStore = create((set) => ({
     },
 
 
-    getAllBills: async () => {
+    getAllBills: async ({ page = 1, limit = 25, search = "" } = {}, signal) => {
+        set({ billsLoading: true, billsError: null });
         try {
-            const response = await axiosInstance.get("/billoflading");
-            set({ bills: response.data });
+            const response = await axiosInstance.get("/billoflading", { params: { page, limit, search }, signal });
+            if (signal?.aborted) return;
+            set({ bills: response.data.bills, billsPagination: response.data.pagination, billsLoading: false });
+            return response.data;
         } catch (error) {
-            console.error("Error fetching Bills of Lading:", error);
-            throw error;
+            if (signal?.aborted) return;
+            set({ bills: [], billsLoading: false, billsError: error.response?.data?.message || "Unable to load bills. Please try again." });
         }
     },
 

@@ -42,7 +42,7 @@ const CreateVoyage = ({
   }));
 
   const handleLineSelect = (selectedLine) => {
-    setVoyageData({ ...voyageData, lineId: selectedLine._id });
+    setVoyageData({ ...voyageData, lineId: selectedLine?._id || "" });
   };
 
   const airlineOptions = airlines.map((airline) => ({
@@ -51,7 +51,7 @@ const CreateVoyage = ({
   }));
 
   const handleAirlineSelect = (selectedAirline) => {
-    setVoyageData({ ...voyageData, airlineId: selectedAirline._id });
+    setVoyageData({ ...voyageData, airlineId: selectedAirline?._id || "" });
   };
 
   const validateForm = () => {
@@ -143,7 +143,7 @@ const CreateVoyage = ({
             />
             <SearchableDropdown
               label="Airline Name"
-              placeholder="Airline Name (Optional)"
+              placeholder="Select Airline (Optional)"
               options={airlineOptions}
               onSelect={handleAirlineSelect}
             />

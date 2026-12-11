@@ -32,7 +32,7 @@ export const useAuthStore = create((set, get) => ({
                 routePermissions.map((item) => [item.code, item.permissions || {}])
             );
             set({
-                authUser: res.data?.user || get().authUser,
+                authUser: { ...get().authUser, ...res.data?.user },
                 activeRole: res.data?.user?.privilege?.code || null,
                 modules,
                 permissions,
@@ -49,21 +49,26 @@ export const useAuthStore = create((set, get) => ({
         }
     },
     
+    isSwitchingBranch: false,
     switchBranch: async (branchId) => {
+        const currentBranchId = get().authUser?.branchId?._id || get().authUser?.branchId;
+        if (!branchId || branchId === currentBranchId || get().isSwitchingBranch) return false;
         try {
-            set({ isCheckingAuth: true });
-            await axiosInstance.put(`/switch-branch/${branchId}`);
-            
-            // Re-fetch auth context after branch switch
-            await get().checkAuth();
+            set({ isCheckingAuth: true, isSwitchingBranch: true });
+            const { data } = await axiosInstance.put(`/auth/switch-branch/${branchId}`);
+            set({ authUser: { ...get().authUser, branchId: data.branchId, branchName: data.branchName } });
+            await get().loadAllowedNavigation();
             toast.success("Branch switched successfully");
+            return true;
         } catch (error) {
             console.error("Error switching branch:", error);
             toast.error(error.response?.data?.message || "Failed to switch branch");
+            return false;
         } finally {
-            set({ isCheckingAuth: false });
+            set({ isCheckingAuth: false, isSwitchingBranch: false });
         }
     },
+
 
     isSigningUp: false,
     isLoggingIn: false,
@@ -71,10 +76,27 @@ export const useAuthStore = create((set, get) => ({
     isApprovingClient: false,
     isRejectingClient: false,
     isResubmittingClient: false,
+    usersLoading: false,
+    employeesLoading: false,
     usersData: {
         employees: [],
         clients: []
     },
+    employeesPagination: {
+        currentPage: 1,
+        totalPages: 1,
+        totalItems: 0,
+        itemsPerPage: 25,
+    },
+    clientsPagination: {
+        currentPage: 1,
+        totalPages: 1,
+        totalItems: 0,
+        itemsPerPage: 25,
+    },
+    clientCompanyOptions: [],
+    lastEmployeeQuery: {},
+    lastClientQuery: {},
     pendingClients: [],
     approvedClients: [],
     rejectedClients: [],
@@ -107,7 +129,6 @@ export const useAuthStore = create((set, get) => ({
             const res = await axiosInstance.post("/auth/adminlogin", data);
             set({ authUser: res.data });
             await get().loadAllowedNavigation();
-
             toast.success("Admin login successful");
 
             get().connectSocket();
@@ -134,25 +155,46 @@ export const useAuthStore = create((set, get) => ({
         }
     },
 
-    getUsersData: async () => {
+    getUsersData: async (query = {}) => {
+        set({ usersLoading: true, lastClientQuery: query });
         try {
-            const res = await axiosInstance.get(`/auth/usersdata`);
-            set({ usersData: res.data });
+            const res = await axiosInstance.get(`/auth/usersdata`, { params: query });
+            set({
+                usersData: res.data,
+                clientsPagination: res.data.pagination || {
+                    currentPage: query.page || 1,
+                    totalPages: 1,
+                    totalItems: res.data.clients?.length || 0,
+                    itemsPerPage: query.limit || 25,
+                },
+                clientCompanyOptions: res.data.companyOptions || [],
+            });
         } catch (error) {
             toast.error(error.response?.data?.message || "Failed to fetch users data");
             console.log("Error in getUsersData", error);
+        } finally {
+            set({ usersLoading: false });
         }
     },
 
-    getEmployee: async (branchId, page = 1, limit = 0, search = "") => {
+    getEmployee: async (branchId, query = {}) => {
+        set({ employeesLoading: true, lastEmployeeQuery: query });
         try {
-            const res = await axiosInstance.get(`/auth/${branchId}/getEmployee`, {
-                params: { page, limit, search }
+            const res = await axiosInstance.get(`/auth/${branchId}/getEmployee`, { params: query });
+            set({
+                usersData: res.data,
+                employeesPagination: res.data.pagination || {
+                    currentPage: query.page || 1,
+                    totalPages: 1,
+                    totalItems: res.data.employees?.length || 0,
+                    itemsPerPage: query.limit || 25,
+                },
             });
-            set({ usersData: res.data });
         } catch (error) {
             toast.error(error.response?.data?.message || "Failed to fetch users data");
-            console.log("Error in getEmployee", error);
+            console.log("Error in getUsersData", error);
+        } finally {
+            set({ employeesLoading: false });
         }
     },
 
@@ -163,7 +205,7 @@ export const useAuthStore = create((set, get) => ({
 
             const res = await axiosInstance.post(`/auth/${branchId}/register`, userData);
 
-            await useAuthStore.getState().getEmployee(branchId);
+            await useAuthStore.getState().getEmployee(branchId, get().lastEmployeeQuery);
 
             return res.data;
         } catch (error) {
@@ -179,17 +221,33 @@ export const useAuthStore = create((set, get) => ({
         try {
             await axiosInstance.delete(`/auth/delete/${userId}`)
 
-            set((state) => ({
-                usersData: {
-                    ...state.usersData,
-                    employees: role === "employee"
-                        ? state.usersData.employees.filter(user => user._id !== userId)
-                        : state.usersData.employees,
-                    clients: role === "client"
-                        ? state.usersData.clients.filter(user => user._id !== userId)
-                        : state.usersData.clients,
-                }
-            }));
+            set((state) => {
+                const nextEmployees = role === "employee"
+                    ? (state.usersData.employees || []).filter(user => user._id !== userId)
+                    : state.usersData.employees;
+                const nextClients = role === "client"
+                    ? (state.usersData.clients || []).filter(user => user._id !== userId)
+                    : state.usersData.clients;
+                return {
+                    usersData: {
+                        ...state.usersData,
+                        employees: nextEmployees,
+                        clients: nextClients,
+                    },
+                    employeesPagination: role === "employee"
+                        ? {
+                            ...state.employeesPagination,
+                            totalItems: Math.max(0, (state.employeesPagination?.totalItems || 0) - 1),
+                        }
+                        : state.employeesPagination,
+                    clientsPagination: role === "client"
+                        ? {
+                            ...state.clientsPagination,
+                            totalItems: Math.max(0, (state.clientsPagination?.totalItems || 0) - 1),
+                        }
+                        : state.clientsPagination,
+                };
+            });
 
             toast.success("User deleted successfully");
 

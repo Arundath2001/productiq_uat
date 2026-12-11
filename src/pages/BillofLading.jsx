@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from "react";
+/* eslint-disable react/prop-types */
+import { useState, useEffect } from "react";
 import InputLine from "../components/InputLine";
-import BillOfLadingPDF from "./test";
-import Modal from "../components/Modal";
 import { useBillStore } from "../store/useBillStore";
 import toast from "react-hot-toast";
-import { Edit, Trash2 } from "lucide-react";
-import SearchableDropdown from "../components/SearchableDropdown ";
+import { Edit, Loader2, Trash2 } from "lucide-react";
+
+import "./BillofLading.css";
 
 const BillofLading = ({ bill, onClose }) => {
   const [formData, setFormData] = useState({
@@ -41,10 +41,10 @@ const BillofLading = ({ bill, onClose }) => {
     shipDate: "",
   });
 
-  const { saveBill, updateBill, editingBill, getBillById } = useBillStore();
+  const { saveBill } = useBillStore();
 
   const [isSameAsConsigned, setIsSameAsConsigned] = useState(false);
-  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [editingIndex, setEditingIndex] = useState(null);
 
   const [goodsData, setGoodsData] = useState({
@@ -53,6 +53,7 @@ const BillofLading = ({ bill, onClose }) => {
     grossWeight: "",
     measurement: "",
     ctnType: "",
+    hsCode: "",
     noofPieces: "",
     quantityDescription: "",
   });
@@ -60,20 +61,21 @@ const BillofLading = ({ bill, onClose }) => {
   const [goodsList, setGoodsList] = useState([]);
 
   useEffect(() => {
-    if (editingBill) {
-      setFormData(editingBill);
-      setGoodsList(editingBill.items || []);
-    } else if (bill && Object.keys(bill).length > 0) {
-      setFormData(bill);
+    if (bill && Object.keys(bill).length > 0) {
+      setFormData((current) => ({ ...current, ...bill }));
+      setIsSameAsConsigned(bill.notifyAddress === "SAME AS CONSIGNED");
       setGoodsList(bill.items || []);
     }
-  }, [bill, editingBill]);
+  }, [bill]);
 
-  const handleOpenPreview = () => {
-    setIsPreviewOpen(true);
-  };
 
   const handleSave = async () => {
+    if (saving) return;
+    if (editingIndex !== null || Object.values(goodsData).some((value) => String(value || "").trim())) {
+      toast.error("Add or update the goods item before saving the bill.");
+      return;
+    }
+    setSaving(true);
     try {
       await saveBill(formData);
       toast.success("Bill of Lading saved successfully!");
@@ -81,12 +83,9 @@ const BillofLading = ({ bill, onClose }) => {
     } catch (error) {
       console.error("Error saving Bill of Lading:", error);
       toast.error("Failed to save Bill of Lading.");
-    }
+    } finally { setSaving(false); }
   };
 
-  const handleClosePreview = () => {
-    setIsPreviewOpen(false);
-  };
 
   const handleInputChange = (e) => {
     setFormData({
@@ -103,22 +102,16 @@ const BillofLading = ({ bill, onClose }) => {
   };
 
   const handleAddGoods = () => {
-    // if (
-    //   !goodsData.marksNos ||
-    //   !goodsData.grossWeight ||
-    //   !goodsData.measurement ||
-    //   !goodsData.quantityDescription
-    // ) {
-    //   toast.error("Please fill all fields before adding.");
-    //   return;
-    // }
-
+    if (!Object.values(goodsData).some((value) => String(value || "").trim())) {
+      toast.error("Enter goods details before adding an item.");
+      return;
+    }
     let newGoodsList;
 
     if (editingIndex !== null) {
       // Update existing item
       newGoodsList = goodsList.map((item, index) =>
-        index === editingIndex ? goodsData : item,
+        index === editingIndex ? { ...item, ...goodsData } : item,
       );
       toast.success("Item updated successfully!");
       setEditingIndex(null);
@@ -156,16 +149,14 @@ const BillofLading = ({ bill, onClose }) => {
       grossWeight: itemToEdit.grossWeight,
       measurement: itemToEdit.measurement,
       ctnType: itemToEdit.ctnType,
+      hsCode: itemToEdit.hsCode || "",
       noofPieces: itemToEdit.noofPieces,
       quantityDescription: itemToEdit.quantityDescription,
     });
     setEditingIndex(index);
 
     // Scroll to the goods form
-    window.scrollTo({
-      top: document.querySelector('[name="marksNos"]')?.offsetTop - 100 || 0,
-      behavior: "smooth",
-    });
+    document.querySelector('[name="marksNos"]')?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
   const handleCancelEdit = () => {
@@ -177,6 +168,7 @@ const BillofLading = ({ bill, onClose }) => {
       measurement: "",
       noofPieces: "",
       ctnType: "",
+      hsCode: "",
       quantityDescription: "",
     });
   };
@@ -197,6 +189,8 @@ const BillofLading = ({ bill, onClose }) => {
     // If we were editing this item, cancel the edit
     if (editingIndex === index) {
       handleCancelEdit();
+    } else if (editingIndex !== null && index < editingIndex) {
+      setEditingIndex(editingIndex - 1);
     }
   };
 
@@ -231,42 +225,11 @@ const BillofLading = ({ bill, onClose }) => {
     }));
   };
 
-  const splitItemsIntoPages = (items, itemsPerPage = 12) => {
-    const pages = [];
-    for (let i = 0; i < items.length; i += itemsPerPage) {
-      pages.push(items.slice(i, i + itemsPerPage));
-    }
-    return pages;
-  };
-
-  const blTypeOptions = [
-    { name: "DRAFT" },
-    { name: "ORIGINAL" },
-    { name: "TELEX RELEASE" },
-    { name: "COPY" },
-  ];
-
-  const qtyType = [{ name: "PACKAGES" }, { name: "CARTONS" }, { name: "-" }];
-
-  const handleQtyType = (selectedType) => {
-    setFormData({
-      ...formData,
-      qtyType: selectedType.name,
-    });
-  };
-
-  const handleBLTypeSelect = (selectedType) => {
-    setFormData({
-      ...formData,
-      blType: selectedType.name,
-    });
-  };
 
   return (
-    <div>
-      <p className="text-black font-semibold mb-5">Bill of Lading</p>
+    <fieldset disabled={saving} className="bill-form min-w-0 rounded-xl border border-slate-200 bg-white p-5 sm:p-8">
 
-      <p className="text-black font-semibold bg-gray-300 px-1 py-1 mb-2">
+      <p className="bill-form-heading">
         Shipping Details
       </p>
 
@@ -279,15 +242,9 @@ const BillofLading = ({ bill, onClose }) => {
         <p className="text-gray-400 text-sm ml-2">Draft</p>
       </div>
 
-      <SearchableDropdown
-        label="BL Type"
-        placeholder="Select Type"
-        options={blTypeOptions}
-        onSelect={handleBLTypeSelect}
-        value={formData.blType ? { name: formData.blType } : null}
-      />
+<div className="bill-form-row"><label>BL Type<select name="blType" value={formData.blType || ""} onChange={handleInputChange}><option value="">Select type</option>{["DRAFT", "ORIGINAL", "TELEX RELEASE", "COPY"].map((type) => <option key={type}>{type}</option>)}</select></label></div>
 
-      <div className="flex flex-row gap-10 mb-4">
+      <div className="bill-form-row">
         <InputLine
           label="Bill No"
           name="billNo"
@@ -315,7 +272,7 @@ const BillofLading = ({ bill, onClose }) => {
         />
       </div>
 
-      <div className="flex flex-row gap-10 mb-4">
+      <div className="bill-form-row">
         <div className="w-full flex flex-col gap-1">
           <label className="text-[12px] text-gray-400">
             Consigned order to
@@ -328,16 +285,9 @@ const BillofLading = ({ bill, onClose }) => {
             placeholder="Enter the details"
           />
         </div>
-        <InputLine
-          label="Phone Number"
-          name="telephone"
-          value={formData.telephone}
-          onChange={handleInputChange}
-          placeholder="Enter Phone Number"
-        />
       </div>
 
-      <div className="flex flex-row gap-10 mb-4">
+      <div className="bill-form-row">
         <div className="w-full flex flex-col gap-1">
           <label className="text-[12px] text-gray-400">Notify Address</label>
           <textarea
@@ -374,7 +324,7 @@ const BillofLading = ({ bill, onClose }) => {
         />
       </div>
 
-      <div className="flex flex-row gap-10 mb-4">
+      <div className="bill-form-row">
         <InputLine
           name="portLoading"
           value={formData.portLoading}
@@ -392,7 +342,7 @@ const BillofLading = ({ bill, onClose }) => {
         />
       </div>
 
-      <div className="flex flex-row gap-10 mb-4">
+      <div className="bill-form-row">
         <InputLine
           name="portDischarge"
           value={formData.portDischarge}
@@ -410,7 +360,7 @@ const BillofLading = ({ bill, onClose }) => {
         />
       </div>
 
-      <div className="flex flex-row gap-10 mb-4">
+      <div className="bill-form-row">
         <InputLine
           name="preCarriageBy"
           value={formData.preCarriageBy}
@@ -428,7 +378,7 @@ const BillofLading = ({ bill, onClose }) => {
         />
       </div>
 
-      <div className="flex flex-row gap-10 mb-4">
+      <div className="bill-form-row">
         <InputLine
           name="vessel"
           value={formData.vessel}
@@ -446,7 +396,7 @@ const BillofLading = ({ bill, onClose }) => {
         />
       </div>
 
-      <div className="flex flex-row gap-10 mb-4">
+      <div className="bill-form-row">
         <div className="w-full flex flex-col gap-1">
           <label className="text-[12px] text-gray-400">
             For Delivery Apply to
@@ -458,7 +408,7 @@ const BillofLading = ({ bill, onClose }) => {
         </div>
       </div>
 
-      <div className="flex flex-row gap-10 mb-4">
+      <div className="bill-form-row">
         <InputLine
           name="oceanVessel"
           value={formData.oceanVessel}
@@ -482,7 +432,7 @@ const BillofLading = ({ bill, onClose }) => {
         />
       </div>
 
-      <div className="flex flex-row gap-10 mb-4">
+      <div className="bill-form-row">
         <InputLine
           name="telephone"
           value={formData.telephone}
@@ -507,7 +457,7 @@ const BillofLading = ({ bill, onClose }) => {
         />
       </div>
 
-      <div className="flex flex-row gap-10 mb-4">
+      <div className="bill-form-row">
         <InputLine
           name="freightStatus"
           value={formData.freightStatus}
@@ -525,7 +475,7 @@ const BillofLading = ({ bill, onClose }) => {
         />
       </div>
 
-      <p className="text-black font-semibold bg-gray-300 px-1 py-1 mb-2">
+      <p className="bill-form-heading">
         Goods Details{" "}
         {editingIndex !== null && (
           <span className="text-blue-600">
@@ -534,7 +484,7 @@ const BillofLading = ({ bill, onClose }) => {
         )}
       </p>
 
-      <div className="flex flex-row gap-10 mb-4">
+      <div className="bill-form-row">
         <InputLine
           label="Marks and Nos."
           name="marksNos"
@@ -567,7 +517,7 @@ const BillofLading = ({ bill, onClose }) => {
         />
       </div>
 
-      <div className="flex gap-10">
+      <div className="bill-form-row">
         <InputLine
           label="No of Pieces"
           name="noofPieces"
@@ -592,16 +542,10 @@ const BillofLading = ({ bill, onClose }) => {
           placeholder="Enter Container Type"
         />
 
-        <SearchableDropdown
-          label="Quantity Type"
-          placeholder="Select Quantity Type"
-          options={qtyType}
-          onSelect={handleQtyType}
-          value={formData.qtyType ? { name: formData.qtyType } : null}
-        />
+<label>Quantity Type<select name="qtyType" value={formData.qtyType || ""} onChange={handleInputChange}><option value="">Select quantity type</option>{["PACKAGES", "CARTONS", "-"].map((type) => <option key={type}>{type}</option>)}</select></label>
       </div>
 
-      <div className="flex flex-row gap-10 mb-4">
+      <div className="bill-form-row">
         <div className="w-full">
           <label className="text-[12px] text-gray-400">
             Quantity & Description of Goods
@@ -621,7 +565,7 @@ const BillofLading = ({ bill, onClose }) => {
           >
             {editingIndex !== null ? "Update Item" : "+ Add"}
           </button>
-          {editingIndex !== null && (
+          {(editingIndex !== null || Object.values(goodsData).some(Boolean)) && (
             <button
               onClick={handleCancelEdit}
               className="bg-gray-500 px-4 py-2 text-white rounded-xl hover:bg-gray-600"
@@ -642,12 +586,12 @@ const BillofLading = ({ bill, onClose }) => {
       </div>
 
       {goodsList.length > 0 && (
-        <div className="mt-4 mb-4">
-          <p className="text-black font-semibold bg-gray-300 px-1 py-1 mb-2">
+        <div className="mt-4 mb-4 overflow-x-auto">
+          <p className="bill-form-heading">
             Added Goods
           </p>
 
-          <table className="w-full border-collapse border border-gray-400">
+          <table className="min-w-[800px] w-full border-collapse border border-gray-400">
             <thead>
               <tr className="bg-gray-200">
                 <th className="border border-gray-400 px-4 py-2">
@@ -726,11 +670,11 @@ const BillofLading = ({ bill, onClose }) => {
         </div>
       )}
 
-      <p className="text-black font-semibold bg-gray-300 px-1 py-1 mb-2">
+      <p className="bill-form-heading">
         Signed By
       </p>
 
-      <div className="flex flex-row gap-10 mb-4">
+      <div className="bill-form-row">
         <InputLine
           label="Place of Issue"
           name="issuePlace"
@@ -747,7 +691,7 @@ const BillofLading = ({ bill, onClose }) => {
         />
       </div>
 
-      <p className="text-black font-semibold bg-gray-300 px-1 py-1 mb-2">
+      <p className="bill-form-heading">
         Shipped On Board
       </p>
 
@@ -773,19 +717,19 @@ const BillofLading = ({ bill, onClose }) => {
         </div>
       )}
 
-      <p className="text-black font-semibold bg-gray-300 px-1 py-1 mb-2">
-        Save your PDF
-      </p>
 
-      <div className="justify-center flex items-center mt-8 mb-8">
-        <button
+
+      <div className="flex flex-wrap justify-end items-center gap-3 mt-8 border-t border-slate-200 pt-5">
+        <button type="button" onClick={onClose} className="rounded-lg border border-slate-200 px-5 py-3 text-sm text-slate-600">Cancel</button>
+        <button type="button" disabled={saving}
           onClick={handleSave}
-          className="bg-black rounded-xl px-5 py-3 text-white hover:bg-gray-800"
+          className="inline-flex items-center gap-2 bg-blue-600 rounded-lg px-5 py-3 text-sm text-white hover:bg-blue-700 disabled:opacity-50"
         >
-          Save Bill of Lading
+          {saving && <Loader2 size={16} className="animate-spin" />}
+          {saving ? "Saving..." : "Save Bill of Lading"}
         </button>
       </div>
-    </div>
+    </fieldset>
   );
 };
 

@@ -10,18 +10,24 @@ import { useBranch } from "../store/useBranchStore";
 import { axiosInstance } from "../lib/axios";
 import toast from "react-hot-toast";
 
-const BranchAdminForm = ({ setShowAdminForm, branchName, branchId, isSuperAdminView, onSuccess }) => {
+const BranchAdminForm = ({ setShowAdminForm, branchName, branchId, isSuperAdminView, onSuccess, initialData = null }) => {
   const { addBranchAdmin, isLoading: storeLoading, getBranchAdmin, getBranches, branchDetails } = useBranch();
   const [loading, setLoading] = useState(false);
   const [privileges, setPrivileges] = useState([]);
+  const isEditing = Boolean(initialData?._id);
+
+  const initialBranchIds = Array.isArray(initialData?.accessibleBranches) && initialData.accessibleBranches.length > 0
+    ? initialData.accessibleBranches.map((b) => (typeof b === "object" ? b._id : b)).filter(Boolean)
+    : initialData?.branchId
+      ? [typeof initialData.branchId === "object" ? initialData.branchId._id : initialData.branchId]
+      : [];
 
   const [formData, setFormData] = useState({
-    username: "",
+    username: initialData?.username || "",
     password: "",
-    adminRoles: [],
-    privilege: "",
-    accessibleBranches: [],
-    primaryBranch: branchId || ""
+    privilege: initialData?.privilege?._id || initialData?.privilege || "",
+    accessibleBranches: initialBranchIds,
+    primaryBranch: (typeof initialData?.branchId === "object" ? initialData?.branchId?._id : initialData?.branchId) || branchId || ""
   });
 
   useEffect(() => {
@@ -31,11 +37,10 @@ const BranchAdminForm = ({ setShowAdminForm, branchName, branchId, isSuperAdminV
   }, [isSuperAdminView, branchDetails, getBranches]);
 
   useEffect(() => {
-    if (!isSuperAdminView) return;
     axiosInstance.get("/privilege")
       .then((response) => setPrivileges(response.data?.data || []))
       .catch(() => toast.error("Unable to load privileges"));
-  }, [isSuperAdminView]);
+  }, []);
 
   const handleCloseAdminForm = () => {
     setShowAdminForm(false);
@@ -45,13 +50,6 @@ const BranchAdminForm = ({ setShowAdminForm, branchName, branchId, isSuperAdminV
     setFormData((prev) => ({
       ...prev,
       [field]: e.target.value,
-    }));
-  };
-
-  const handleRoleChange = (selectedRoles) => {
-    setFormData((prev) => ({
-      ...prev,
-      adminRoles: selectedRoles,
     }));
   };
 
@@ -77,11 +75,22 @@ const BranchAdminForm = ({ setShowAdminForm, branchName, branchId, isSuperAdminV
           setLoading(false);
           return;
         }
-        await axiosInstance.post("/auth/create-admin", {
-          ...formData,
-          branchId: formData.primaryBranch
-        });
-        toast.success("Administrator created successfully");
+        if (isEditing) {
+          await axiosInstance.put(`/branch/admin/${initialData._id}`, {
+            username: formData.username,
+            privilege: formData.privilege,
+            accessibleBranches: formData.accessibleBranches,
+            branchId: formData.primaryBranch || formData.accessibleBranches[0],
+            ...(formData.password?.trim() ? { password: formData.password } : {}),
+          });
+          toast.success("Administrator updated successfully");
+        } else {
+          await axiosInstance.post("/auth/create-admin", {
+            ...formData,
+            branchId: formData.primaryBranch
+          });
+          toast.success("Administrator created successfully");
+        }
         if (onSuccess) onSuccess();
       } else {
         await addBranchAdmin(branchName, formData);
@@ -91,7 +100,7 @@ const BranchAdminForm = ({ setShowAdminForm, branchName, branchId, isSuperAdminV
     } catch (error) {
       console.error("Failed to add admin:", error);
       if (isSuperAdminView) {
-        toast.error(error.response?.data?.message || "Failed to create administrator");
+        toast.error(error.response?.data?.message || (isEditing ? "Failed to update administrator" : "Failed to create administrator"));
       }
     } finally {
       setLoading(false);
@@ -99,13 +108,14 @@ const BranchAdminForm = ({ setShowAdminForm, branchName, branchId, isSuperAdminV
   };
 
   const branchOptions = branchDetails?.map(b => ({ label: b.branchName, value: b._id })) || [];
-  const roleOptions = ["air_cargo_admin", "ship_cargo_admin", "superadmin", "invoice", "approve", "shipment", "bl"];
 
   return (
     <div className="bg-white p-5 rounded max-w-3xl w-full">
       <div className="flex items-center justify-between">
         <h3 className="font-medium text-lg flex-1 text-center">
-          {isSuperAdminView ? "Add System Administrator" : `Add Branch Admin Form - ${branchName}`}
+          {isSuperAdminView
+            ? (isEditing ? "Edit System Administrator" : "Add System Administrator")
+            : `Add Branch Admin Form - ${branchName}`}
         </h3>
         <Tooltip text="close">
           <button
@@ -123,29 +133,20 @@ const BranchAdminForm = ({ setShowAdminForm, branchName, branchId, isSuperAdminV
           value={formData.username}
           onChange={handleInputChange("username")}
         />
-        <CheckDropdown
-          label="Admin Role"
-          placeholder="Select Roles"
-          options={roleOptions}
-          value={formData.adminRoles}
-          onSelectionChange={handleRoleChange}
-        />
-        {isSuperAdminView && (
-          <label className="flex flex-col gap-1 text-sm text-gray-700">
-            Privilege
-            <select
-              value={formData.privilege}
-              onChange={handleInputChange("privilege")}
-              required
-              className="rounded-lg border border-gray-300 bg-white px-3 py-2.5"
-            >
-              <option value="">Select privilege</option>
-              {privileges.map((privilege) => (
-                <option key={privilege._id} value={privilege._id}>{privilege.name}</option>
-              ))}
-            </select>
-          </label>
-        )}
+        <label className="flex flex-col gap-1 text-sm text-gray-700">
+          Privilege
+          <select
+            value={formData.privilege}
+            onChange={handleInputChange("privilege")}
+            required
+            className="rounded-lg border border-gray-300 bg-white px-3 py-2.5"
+          >
+            <option value="">Select privilege</option>
+            {privileges.map((privilege) => (
+              <option key={privilege._id} value={privilege._id}>{privilege.name}</option>
+            ))}
+          </select>
+        </label>
         
         {isSuperAdminView && (
           <CheckDropdown
@@ -158,7 +159,7 @@ const BranchAdminForm = ({ setShowAdminForm, branchName, branchId, isSuperAdminV
         )}
 
         <PasswordField
-          placeholder="Enter the Password"
+          placeholder={isEditing ? "Leave blank to keep current password" : "Enter the Password"}
           value={formData.password}
           onChange={handleInputChange("password")}
         />
@@ -170,7 +171,7 @@ const BranchAdminForm = ({ setShowAdminForm, branchName, branchId, isSuperAdminV
           onClick={handleCloseAdminForm}
         />
         <SquareButton
-          buttonName={(loading || storeLoading) ? "Creating..." : "Submit"}
+          buttonName={(loading || storeLoading) ? (isEditing ? "Updating..." : "Creating...") : (isEditing ? "Update" : "Submit")}
           onClick={handleSubmitForm}
           disabled={loading || storeLoading}
         />

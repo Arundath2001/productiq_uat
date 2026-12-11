@@ -21,6 +21,7 @@ const PageHeader = ({
   weight = false,
   placeholder,
   createButtonText,
+  showSearch = true,
 }) => {
   const [showFilters, setShowFilters] = useState(false);
 
@@ -47,10 +48,10 @@ const PageHeader = ({
         </div>
 
         <div className="flex gap-2.5 items-center">
-          <NormalSearch
+          {showSearch && <NormalSearch
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
-          />
+          />}
           {/* <NormalButton icon={FaFilter} onClick={toggleFilters} /> */}
           {onCreate && (
             <NormalButton

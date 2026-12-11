@@ -1,5 +1,5 @@
 import { Eye, PlaneTakeoff, Ship, Trash2 } from "lucide-react";
-import React from "react";
+import { Card } from "./ui/Card";
 
 const VoyageCard = ({ voyage, type = "sea", onDelete, onViewClick }) => {
   const formatDate = (dateString) => {
@@ -21,7 +21,7 @@ const VoyageCard = ({ voyage, type = "sea", onDelete, onViewClick }) => {
       return {
         voyageNumber: voyage.voyageNumber,
         voyageTitle: `Air Voyage No: ${voyage.voyageNumber}`,
-        voyageSubTitle: voyage.airlineId ? `Airline: ${voyage.airlineId.airlineName}` : null,
+        voyageSubTitle: null,
       };
     }
   };
@@ -41,9 +41,9 @@ const VoyageCard = ({ voyage, type = "sea", onDelete, onViewClick }) => {
   };
 
   return (
-    <div
+    <Card
       key={voyage._id}
-      className="bg-white p-4 rounded-xl shadow-sm hover:shadow-gray-500 flex justify-between items-center px-4 py-2.5 mb-2.5"
+      className="bg-white rounded-xl border border-slate-200/80 shadow-xs hover:shadow-md hover:border-slate-300/80 transition-all duration-200 flex justify-between items-center px-4 py-3 mb-2.5"
     >
       <div className="flex items-center gap-3">
         <div className="bg-blue-50 p-2 rounded-lg">
@@ -83,7 +83,7 @@ const VoyageCard = ({ voyage, type = "sea", onDelete, onViewClick }) => {
           />
         </div>
       </div>
-    </div>
+    </Card>
   );
 };
 

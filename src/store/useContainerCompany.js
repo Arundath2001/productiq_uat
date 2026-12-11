@@ -18,14 +18,15 @@ export const useContainerCompanyStore = create((set, get) => ({
         hasPrevPage: false,
     },
 
-    getContainerCompanies: async (branchId, lineId) => {
+    getContainerCompanies: async (branchId, lineId, { page = 1, limit = 10, search = "" } = {}, signal) => {
         set({ containerCompanyLoading: true, containerCompanyError: null });
 
         console.log(branchId, lineId, "test in cont comp");
 
 
         try {
-            const response = await axiosInstance.get(`/container-company/${branchId}/line/${lineId}`);
+            const response = await axiosInstance.get(`/container-company/${branchId}/line/${lineId}`, { params: { page, limit, search }, signal });
+            if (signal?.aborted) return;
 
             const { containerCompanies, pagination } = response.data;
 
@@ -38,6 +39,7 @@ export const useContainerCompanyStore = create((set, get) => ({
 
 
         } catch (error) {
+            if (signal?.aborted) return;
             const errorMessage = error.response?.data?.message || "Failed to fetch container-companies";
 
             set({
@@ -48,7 +50,7 @@ export const useContainerCompanyStore = create((set, get) => ({
         }
     },
 
-    createContainerCompany: async (containerCompanyData) => {
+    createContainerCompany: async (containerCompanyData, query = {}) => {
 
         set({ isCreating: true });
 
@@ -58,7 +60,7 @@ export const useContainerCompanyStore = create((set, get) => ({
 
             if (response.data.success) {
                 toast.success(response.data.message || "container-company created successfully");
-                await get().getContainerCompanies(containerCompanyData.branchId, containerCompanyData.lineId);
+                await get().getContainerCompanies(containerCompanyData.branchId, containerCompanyData.lineId, query);
             }
 
             set({ isCreating: false });

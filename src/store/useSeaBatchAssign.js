@@ -8,9 +8,11 @@ export const useSeaBatchAssign = create((set, get) => ({
     seaCompaniesLoadMore: false,
     seaCompaniesError: null,
     seaContainerDetails: {},
+    companiesPagination: { currentPage: 1, totalPages: 0, totalItems: 0 },
 
     seaBatchAssignCompanyData: [],
     companyDetails: {},
+    companyProductsPagination: { currentPage: 1, totalPages: 0, totalItems: 0 },
     seaBatchAssignCompanyLoading: false,
     seaBatchAssignCompanyLoadMore: false,
     seaBatchAssignCompanyError: null,
@@ -30,7 +32,7 @@ export const useSeaBatchAssign = create((set, get) => ({
         hasPrevPage: false,
     },
 
-    getSeaCompaniesByBatchAssign: async (seaContainerId, status, page = 1, loadMore = false, search = '') => {
+    getSeaCompaniesByBatchAssign: async (seaContainerId, status, page = 1, loadMore = false, search = '', limit = 10, signal) => {
         if (loadMore) {
             set({
                 seaCompaniesLoadMore: true
@@ -41,7 +43,8 @@ export const useSeaBatchAssign = create((set, get) => ({
             });
         }
         try {
-            const response = await axiosInstance.get(`/sea-batch-assignment/companies/${seaContainerId}?page=${page}&status=${status}&search=${search}`);
+            const response = await axiosInstance.get(`/sea-batch-assignment/companies/${seaContainerId}`, { params: { page, status, search, limit }, signal });
+            if (signal?.aborted) return;
 
             const { seaCompanies, pagination, seaContainerDetails } = response.data;
 
@@ -50,11 +53,13 @@ export const useSeaBatchAssign = create((set, get) => ({
                 seaCompaniesError: null,
                 seaCompaniesLoadMore: false,
                 seaCompaniesLoading: false,
+                companiesPagination: pagination,
                 paginationData: pagination,
                 seaContainerDetails: seaContainerDetails
             });
 
         } catch (error) {
+            if (signal?.aborted) return;
             const errorMessage = error.response?.data?.message || 'Failed to fetch companies details'
 
             set({
@@ -65,7 +70,7 @@ export const useSeaBatchAssign = create((set, get) => ({
         }
     },
 
-    getSeaBatchAssignCompanyData: async (companyCode, seaContainerId, status, page = 1, loadMore = false, search = '') => {
+    getSeaBatchAssignCompanyData: async (companyCode, seaContainerId, status, page = 1, loadMore = false, search = '', limit = 10, signal) => {
         if (loadMore) {
             set({
                 seaBatchAssignCompanyLoadMore: true
@@ -78,7 +83,8 @@ export const useSeaBatchAssign = create((set, get) => ({
         }
 
         try {
-            const response = await axiosInstance.get(`/sea-batch-assignment/company-data/${companyCode}/container/${seaContainerId}?status=${status}&page=${page}&search=${search}`);
+            const response = await axiosInstance.get(`/sea-batch-assignment/company-data/${encodeURIComponent(companyCode)}/container/${seaContainerId}`, { params: { status, page, search, limit }, signal });
+            if (signal?.aborted) return;
 
             const { seaBatchAssignCompanyData, companyDetails, pagination } = response.data;
 
@@ -89,11 +95,13 @@ export const useSeaBatchAssign = create((set, get) => ({
                     seaBatchAssignCompanyLoading: false,
                     seaBatchAssignCompanyError: null,
                     companyDetails: companyDetails,
+                    companyProductsPagination: pagination,
                     paginationData: pagination
                 })
             }
 
         } catch (error) {
+            if (signal?.aborted) return;
             const errorMessage = error.response?.data?.message || `Failed to fetch ${companyCode} data`;
 
             set({

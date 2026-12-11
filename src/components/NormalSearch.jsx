@@ -1,31 +1,29 @@
-import { Search, X, XCircle } from "lucide-react";
-import React, { useState } from "react";
+import { Search, XCircle } from 'lucide-react';
 
-const NormalSearch = ({ searchQuery, setSearchQuery }) => {
-  const clearSearchField = () => {
-    setSearchQuery("");
-  };
-
+export default function NormalSearch({ searchQuery, setSearchQuery }) {
   return (
-    <div className="bg-white flex w-96 items-center gap-1 px-3 py-2.5 rounded-lg border border-gray-200 focus-within:border-gray-400">
-      <Search className="text-gray-400 h-4 w-4" />
+    <div className="relative w-96 max-w-full">
+      <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+        <Search className="size-4 text-gray-400" />
+      </div>
       <input
         type="text"
+        aria-label="Search"
         placeholder="search"
-        value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        className="w-full outline-none text-sm"
+        value={searchQuery || ''}
+        onChange={(event) => setSearchQuery?.(event.target.value)}
+        className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-9 text-sm text-gray-800 placeholder:text-gray-400 focus:border-blue-600 focus:outline-none"
       />
       {searchQuery && (
         <button
-          onClick={clearSearchField}
-          className="cursor-pointer text-gray-400 hover:text-gray-600 transition-colors"
+          type="button"
+          aria-label="Clear search"
+          onClick={() => setSearchQuery?.('')}
+          className="absolute inset-y-0 right-0 flex items-center p-2 text-gray-400 hover:text-gray-600 cursor-pointer"
         >
-          <XCircle className="h-4 w-4" />
+          <XCircle size={18} />
         </button>
       )}
     </div>
   );
-};
-
-export default NormalSearch;
+}
