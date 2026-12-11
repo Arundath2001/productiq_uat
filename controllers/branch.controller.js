@@ -71,7 +71,10 @@ export const getBranchAdmins = async (req, res) => {
         const admins = await User.find({
             branchId: branchId,
             role: 'admin'
-        }).select('username adminRoles createdAt').sort({ createdAt: -1 });
+        })
+            .select('username privilege createdAt')
+            .populate('privilege', 'name code superAdmin')
+            .sort({ createdAt: -1 });
 
         res.status(200).json({
             message: "Branch administrators fetched successfully",
@@ -172,9 +175,9 @@ export const deleteBranch = async (req, res) => {
 export const addAdminToBranch = async (req, res) => {
     try {
         const { branchName } = req.params;
-        const { username, password, adminRoles } = req.body;
+        const { username, password, privilege, accessibleBranches, branchId } = req.body;
 
-        if (!username || !password || !adminRoles) {
+        if (!username || !password || !privilege) {
             return res.status(400).json({ message: "All fields are required!" });
         }
 
@@ -201,9 +204,10 @@ export const addAdminToBranch = async (req, res) => {
         const newAdmin = new User({
             username,
             password: hashedPassword,
-            adminRoles,
+            privilege,
             role: 'admin',
-            branchId: branch._id,
+            branchId: branchId || branch._id,
+            accessibleBranches: accessibleBranches || [branch._id],
             createdBy
         });
 
@@ -232,7 +236,7 @@ export const editBranchAdmin = async (req, res) => {
         console.log(adminId);
 
 
-        const { username, password, adminRoles } = req.body;
+        const { username, password, privilege, accessibleBranches, branchId } = req.body;
 
         if (!adminId) {
             return res.status(400).json({ message: "Admin ID is required!" });
@@ -260,12 +264,16 @@ export const editBranchAdmin = async (req, res) => {
 
         }
 
-        if (adminRoles !== undefined) {
-            if (typeof adminRoles === 'string' && adminRoles.trim()) {
-                updateData.adminRoles = adminRoles.trim();
-            } else if (Array.isArray(adminRoles)) {
-                updateData.adminRoles = adminRoles.join(',');
-            }
+        if (privilege !== undefined) {
+            updateData.privilege = privilege || null;
+        }
+
+        if (Array.isArray(accessibleBranches)) {
+            updateData.accessibleBranches = accessibleBranches;
+        }
+
+        if (branchId) {
+            updateData.branchId = branchId;
         }
 
         if (password && password.trim()) {
@@ -299,7 +307,7 @@ export const editBranchAdmin = async (req, res) => {
                 id: updatedAdmin._id,
                 username: updatedAdmin.username,
                 role: updatedAdmin.role,
-                adminRoles: updatedAdmin.adminRoles,
+                privilege: updatedAdmin.privilege,
                 branch: updatedAdmin.branch,
                 createdAt: updatedAdmin.createdAt,
                 updatedAt: updatedAdmin.updatedAt
@@ -328,7 +336,7 @@ export const removeAdminFromBranch = async (req, res) => {
         const adminsInBranch = await User.find({
             branchId: adminToDelete.branchId,
             _id: { $ne: adminId },
-            adminRoles: adminToDelete.adminRoles
+            ...(adminToDelete.privilege ? { privilege: adminToDelete.privilege } : {})
         });
 
         if (adminsInBranch.length === 0) {
@@ -367,8 +375,8 @@ export const createBranchWithAdmins = async (req, res) => {
         }
 
         for (let admin of adminsData) {
-            if (!admin.username || !admin.adminRoles || !admin.password) {
-                return res.status(400).json({ message: "All admin fields (username, adminRoles, password) are required" });
+            if (!admin.username || !admin.privilege || !admin.password) {
+                return res.status(400).json({ message: "All admin fields (username, privilege, password) are required" });
             }
         }
 
@@ -400,9 +408,10 @@ export const createBranchWithAdmins = async (req, res) => {
                     username: adminData.username,
                     password: hashedPassword,
                     role: 'admin',
-                    adminRoles: adminData.adminRoles,
+                    privilege: adminData.privilege,
                     createdBy: req.user._id,
-                    branchId: savedBranch._id
+                    branchId: savedBranch._id,
+                    accessibleBranches: [savedBranch._id]
                 });
 
                 return branchAdmin.save({ session });

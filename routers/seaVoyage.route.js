@@ -1,8 +1,11 @@
 import express from "express";
+import { getSeaDashboard } from "../controllers/seaDashboard.controller.js";
 import { protectRoute } from "../middleware/auth.middleware.js";
 import { closeSeaVoyage, createSeaVoyage, deleteSeaVoyage, getPendingSeaVoyageOptions, getSeaVoyageByCompanyAndBranchId, getSeaVoyagesByBranchId, updateCompletedVoyageStatus } from "../controllers/seaVoyage.controller.js";
 
 const router = express.Router();
+
+router.get('/dashboard', protectRoute, getSeaDashboard);
 
 router.post('/create', protectRoute, createSeaVoyage);
 

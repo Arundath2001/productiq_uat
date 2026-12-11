@@ -23,7 +23,8 @@ export const logUserActivity = async ({
             actorSnapshot: {
                 username: user?.username || "System",
                 role: user?.role || "system",
-                adminRoles: user?.adminRoles || []
+                privilegeName: user?.privilege?.name || null,
+                privilegeCode: user?.privilege?.code || null
             },
             action,
             module,

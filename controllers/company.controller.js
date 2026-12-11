@@ -51,10 +51,31 @@ export const createCompany = async (req, res) => {
 
 export const getAllCompanies = async (req, res) => {
     try {
-        const companies = await Company.find()
+        const hasPagination = req.query.page !== undefined || req.query.limit !== undefined;
+        const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+        const limit = Math.max(1, parseInt(req.query.limit, 10) || 25);
+        const search = String(req.query.search || "").trim();
+
+        const filter = {};
+        if (search) {
+            const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            filter.companyCode = new RegExp(escaped, "i");
+        }
+
+        const totalItems = await Company.countDocuments(filter);
+        const totalPages = Math.max(1, Math.ceil(totalItems / limit));
+        const safePage = Math.min(page, totalPages);
+
+        let query = Company.find(filter)
             .populate('createdBy', 'username')
             .select('companyCode createdBy createdAt updatedAt')
             .sort({ companyCode: 1 });
+
+        if (hasPagination) {
+            query = query.skip((safePage - 1) * limit).limit(limit);
+        }
+
+        const companies = await query;
 
         const transformedCompanies = companies.map(company => ({
             id: company._id,
@@ -68,7 +89,15 @@ export const getAllCompanies = async (req, res) => {
             success: true,
             message: "Companies retrieved successfully",
             data: transformedCompanies,
-            count: transformedCompanies.length
+            count: totalItems,
+            pagination: {
+                currentPage: hasPagination ? safePage : 1,
+                totalPages: hasPagination ? totalPages : 1,
+                totalItems,
+                itemsPerPage: hasPagination ? limit : totalItems,
+                hasNextPage: hasPagination ? safePage < totalPages : false,
+                hasPrevPage: hasPagination ? safePage > 1 : false,
+            }
         });
 
     } catch (error) {

@@ -1,7 +1,6 @@
 import User from "../models/user.model.js";
 import Voyage from "../models/voyage.model.js";
 import UploadedProduct from "../models/uploadedProduct.model.js";
-import Package from "../models/package.model.js";
 import PrintBatch from "../models/printBatch.model.js";
 import PrintedQr from "../models/printedQr.model.js";
 import axios from "axios";
@@ -11,6 +10,7 @@ import cron from 'node-cron';
 import Branch from "../models/branch.model.js";
 import mongoose from "mongoose";
 import Company from "../models/company.model.js";
+import Package from "../models/package.model.js";
 import SeaVoyage from "../models/seaVoyage.model.js";
 import SeaBatchAssign from "../models/seaBatchAssign.model.js";
 import {
@@ -240,7 +240,7 @@ export const createVoyage = async (req, res) => {
         })
 
         await newVoyage.save();
-        
+
         if (airlineId) {
             await newVoyage.populate('airlineId', 'airlineName');
         }
@@ -509,7 +509,7 @@ export const getVoyages = async (req, res) => {
         console.log(branchId);
 
 
-        const voyages = await Voyage.find({ status: "pending", branchId: branchId }).populate('airlineId', 'airlineName').sort({ createdAt: -1 });
+        const voyages = await Voyage.find({ status: "pending", branchId: branchId }).sort({ createdAt: -1 });
 
         res.status(200).json(voyages);
 
@@ -525,7 +525,7 @@ export const getCompletedVoyagesByBranch = async (req, res) => {
 
         const { branchId } = req.params;
 
-        const voyages = await Voyage.find({ status: "completed", branchId: branchId }).populate('branchId', 'branchName').populate('airlineId', 'airlineName').sort({ createdAt: -1 });
+        const voyages = await Voyage.find({ status: "completed", branchId: branchId }).populate('branchId', 'branchName').sort({ createdAt: -1 });
 
         if (!voyages.length) {
             return res.status(200).json([]);
@@ -578,7 +578,6 @@ export const getCompletedVoyagesByBranch = async (req, res) => {
             voyageName: voyage.voyageName,
             voyageNumber: voyage.voyageNumber,
             year: voyage.year,
-            airlineId: voyage.airlineId,
             status: voyage.status,
             createdBy: voyage.createdBy,
             createdAt: voyage.createdAt,
@@ -622,7 +621,7 @@ const sendPushNotificationToMultiple = async (expoPushTokens, message) => {
     const messages = expoPushTokens.map(token => ({
         to: token,
         sound: 'default',
-        title: (process.env.APP_NAME || "Aswaq Forwarder"),
+        title: 'Aswaq Forwarder',
         body: message,
         data: { withSome: 'data' },
     }));
@@ -1129,54 +1128,20 @@ export const getAllVoyageProducts = async (req, res) => {
                 voyageNumber: 1
             });
 
-        const packages = await Package.find({ voyageId: voyageId })
-            .populate({
-                path: "goniId",
-                populate: { path: "companyId", select: "companyCode" }
-            });
-
-        const productPackageMap = {};
-        packages.forEach(pkg => {
-            const goniName = pkg.goniId?.goniName || '';
-            const goniNumber = pkg.goniNumber || null;
-            const companyCode = pkg.goniId?.companyId?.companyCode || '';
-            const totalPieces = pkg.products?.length || 0;
-
-            if (Array.isArray(pkg.products)) {
-                pkg.products.forEach(prodId => {
-                    const idStr = prodId._id ? prodId._id.toString() : prodId.toString();
-                    productPackageMap[idStr] = {
-                        goniName,
-                        goniNumber,
-                        goniCompanyCode: companyCode,
-                        totalPieces,
-                        packageWeight: pkg.packageWeight
-                    };
-                });
-            }
-        });
-
-        const productData = products.map(product => {
-            const pkgInfo = productPackageMap[product._id.toString()] || {};
-            return {
-                _id: product._id,
-                productCode: product.productCode,
-                sequenceNumber: product.sequenceNumber,
-                voyageNumber: product.voyageNumber,
-                trackingNumber: product.trackingNumber,
-                clientCompany: product.clientCompany,
-                weight: product.weight,
-                uploadedDate: product.uploadedDate,
-                uploadedBy: product.uploadedBy,
-                compositeCode: product.compositeCode,
-                image: product.image,
-                status: product.status,
-                goniName: pkgInfo.goniName || "",
-                goniNumber: pkgInfo.goniNumber || null,
-                goniCompanyCode: pkgInfo.goniCompanyCode || "",
-                totalPieces: pkgInfo.totalPieces || null
-            };
-        });
+        const productData = products.map(product => ({
+            _id: product._id,
+            productCode: product.productCode,
+            sequenceNumber: product.sequenceNumber,
+            voyageNumber: product.voyageNumber,
+            trackingNumber: product.trackingNumber,
+            clientCompany: product.clientCompany,
+            weight: product.weight,
+            uploadedDate: product.uploadedDate,
+            uploadedBy: product.uploadedBy,
+            compositeCode: product.compositeCode,
+            image: product.image,
+            status: product.status
+        }));
 
         const totalWeight = Math.round(productData.reduce((total, item) => total + (item.weight || 0), 0) * 100) / 100;
 
@@ -1755,7 +1720,7 @@ export const getAllVoyagesByBranch = async (req, res) => {
         const { branchId } = req.params;
 
 
-        const voyages = await Voyage.find({ branchId: branchId }).populate('airlineId', 'airlineName').sort({ createdAt: -1 });
+        const voyages = await Voyage.find({ branchId: branchId }).sort({ createdAt: -1 });
 
         res.status(200).json(voyages);
 
@@ -1986,9 +1951,7 @@ export const getCompletedCompaniesSummaryByVoyage = async (req, res) => {
         const { voyageId } = req.params;
 
         const voyage = await Voyage.findById(voyageId)
-            .select("voyageName voyageNumber year status airlineId landingAirportId eta dispatchDate expectedDispatchDate createdAt")
-            .populate("airlineId", "airlineName")
-            .populate("landingAirportId", "airportName");
+            .select("voyageName voyageNumber year status");
 
         if (!voyage) {
             return res.status(404).json({ message: "Voyage not found" });
@@ -2134,18 +2097,25 @@ export const getCompanyDetailsByVoyageId = async (req, res) => {
         const { voyageId } = req.params;
 
         const status = req.query.status || 'pending';
-        const page = parseInt(req.query.page) || 1;
-        const limit = parseInt(req.query.limit) || 10;
+        const requestedPage = Number.parseInt(req.query.page, 10);
+        const requestedLimit = Number.parseInt(req.query.limit, 10);
+        const page = Number.isInteger(requestedPage) && requestedPage > 0
+            ? requestedPage
+            : 1;
+        const limit = Number.isInteger(requestedLimit) && requestedLimit > 0
+            ? Math.min(requestedLimit, 500)
+            : 10;
         const skip = (page - 1) * limit;
+        const allowedSorts = ["companyCode","itemCount","totalWeight","latestUpload"];
+        const sortKey = allowedSorts.includes(req.query.sortBy) ? req.query.sortBy : "companyCode";
+        const sortField = sortKey === "companyCode" ? "_id" : sortKey;
+        const sort = { [sortField]: req.query.sortByIn === "desc" ? -1 : 1 };
+        if (sortField !== "_id") sort._id = 1;
         const searchQuery = req.query.search || '';
-
-        console.log(searchQuery, "loggggggg");
 
 
         const voyage = await Voyage.findById(voyageId)
-            .select("voyageName voyageNumber year status airlineId landingAirportId eta dispatchDate expectedDispatchDate createdAt")
-            .populate("airlineId", "airlineName")
-            .populate("landingAirportId", "airportName")
+            .select("voyageName voyageNumber year status")
             .lean();
 
         if (!voyage) {
@@ -2153,10 +2123,12 @@ export const getCompanyDetailsByVoyageId = async (req, res) => {
         }
 
         const filter = { voyageId: new mongoose.Types.ObjectId(voyageId), status };
+        if (req.query.selected) filter.clientCompany = { $in: String(req.query.selected).split(",") };
+
 
 
         if (searchQuery) {
-            filter.clientCompany = { $regex: searchQuery, $options: 'i' };
+            filter.clientCompany = { ...filter.clientCompany, $regex: searchQuery, $options: 'i' };
         }
 
         const totalCount = await UploadedProduct.countDocuments(filter);
@@ -2199,7 +2171,7 @@ export const getCompanyDetailsByVoyageId = async (req, res) => {
                     latestUpload: { $max: "$uploadedDate" }
                 }
             },
-            { $sort: { _id: 1 } },
+            { $sort: sort },
             {
                 $facet: {
                     paginatedData: [
@@ -2230,7 +2202,7 @@ export const getCompanyDetailsByVoyageId = async (req, res) => {
             companies,
             totalWeight,
             pagination: {
-                currentPage: parseInt(page),
+                currentPage: page,
                 totalPages: totalPages,
                 totalItems: totalCount,
                 itemsPerPage: limit,
@@ -2251,12 +2223,34 @@ export const getVoyageDetailsByBranch = async (req, res) => {
         console.log("DEBUG → branchId received:", branchId, "| type:", typeof branchId);
 
         const status = req.query.status || "pending";
-        const limit = parseInt(req.query.limit) || 10;
-        const page = parseInt(req.query.page) || 1;
+        const limit = Math.min(500, Math.max(1, parseInt(req.query.limit) || 10));
+        const page = Math.max(1, parseInt(req.query.page) || 1);
         const skip = (page - 1) * limit;
+        const allowedSorts = ["voyageNumber","createdAt"];
+        const sortKey = allowedSorts.includes(req.query.sortBy) ? req.query.sortBy : "voyageNumber";
+        const sortField = sortKey === "companyCode" ? "_id" : sortKey;
+        const sort = { [sortField]: req.query.sortByIn === "desc" ? -1 : 1 };
+        if (sortField !== "_id") sort._id = 1;
         const searchQuery = req.query.search || "";
 
         const filter = { branchId: new mongoose.Types.ObjectId(branchId), status }
+        if (req.query.fromDate || req.query.toDate) {
+            const range = {};
+            if (req.query.fromDate) {
+                const start = new Date(`${req.query.fromDate}T00:00:00.000`);
+                if (!Number.isNaN(start.getTime())) range.$gte = start;
+            }
+            if (req.query.toDate) {
+                const end = new Date(`${req.query.toDate}T23:59:59.999`);
+                if (!Number.isNaN(end.getTime())) range.$lte = end;
+            }
+            if (Object.keys(range).length) filter.createdAt = range;
+        }
+        if (req.query.selected) {
+            const ids = String(req.query.selected).split(",").filter(id => mongoose.Types.ObjectId.isValid(id));
+            filter._id = { $in: ids.map(id => new mongoose.Types.ObjectId(id)) };
+        }
+
 
 
         if (searchQuery) {
@@ -2271,7 +2265,7 @@ export const getVoyageDetailsByBranch = async (req, res) => {
 
         const voyages = await Voyage.aggregate([
             { $match: filter },
-            { $sort: { createdAt: -1 } },
+            { $sort: sort },
             {
                 $lookup: {
                     from: 'uploadedproducts',
@@ -2316,20 +2310,7 @@ export const getVoyageDetailsByBranch = async (req, res) => {
                     branchName: { $ifNull: [{ $arrayElemAt: ["$branchInfo.branchName", 0] }, "Unknown"] }
                 }
             },
-            {
-                $lookup: {
-                    from: "airlines",
-                    localField: "airlineId",
-                    foreignField: "_id",
-                    as: "airlineDetails"
-                }
-            },
-            {
-                $addFields: {
-                    airlineId: { $arrayElemAt: ["$airlineDetails", 0] }
-                }
-            },
-            { $project: { productStats: 0, branchInfo: 0, airlineDetails: 0 } },
+            { $project: { productStats: 0, branchInfo: 0 } },
             { $skip: skip },
             { $limit: limit }
         ]);
@@ -2458,9 +2439,14 @@ export const getCompanyDetailsByVoyageV2 = async (req, res) => {
         const { voyageId, companyCode } = req.params;
 
         const { status } = req.query;
-        const page = parseInt(req.query.page) || 1;
-        const limit = parseInt(req.query.limit) || 10;
+        const page = Math.max(1, parseInt(req.query.page) || 1);
+        const limit = Math.min(500, Math.max(1, parseInt(req.query.limit) || 10));
         const skip = (page - 1) * limit;
+        const allowedSorts = ["productCode","sequenceNumber","trackingNumber","weight","amount","uploadedDate"];
+        const sortKey = allowedSorts.includes(req.query.sortBy) ? req.query.sortBy : "productCode";
+        const sortField = sortKey === "companyCode" ? "_id" : sortKey;
+        const sort = { [sortField]: req.query.sortByIn === "desc" ? -1 : 1 };
+        if (sortField !== "_id") sort._id = 1;
         const searchQuery = req.query.search || "";
 
         if (status !== "pending" && status !== "completed") {
@@ -2486,6 +2472,8 @@ export const getCompanyDetailsByVoyageV2 = async (req, res) => {
         }
 
         const filter = { voyageId: voyage._id, status, clientCompany: companyCode };
+        if (req.query.selected) filter.productCode = { $in: String(req.query.selected).split(",") };
+
 
 
         if (searchQuery) {
@@ -2511,12 +2499,7 @@ export const getCompanyDetailsByVoyageV2 = async (req, res) => {
 
         const products = await UploadedProduct.aggregate([
             { $match: filter },
-            {
-                $sort: {
-                    productCode: 1,
-                    sequenceNumber: 1
-                }
-            },
+            { $sort: sort },
             {
                 $lookup: {
                     from: "users",

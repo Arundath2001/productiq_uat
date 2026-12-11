@@ -42,7 +42,7 @@ export const getDashboardStats = async (req, res) => {
         // Transform the aggregation result for Recharts
         const topClients = topClientsData.map(client => ({
             name: client.companyCode || "Unknown",
-            value: client.productCount || Math.floor(Math.random() * 50) + 10 // random fallback for empty data
+            value: client.productCount || 0
         }));
 
         res.status(200).json({

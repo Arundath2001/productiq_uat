@@ -34,10 +34,34 @@ export const saveProductCode = async (req, res) => {
 
 export const getSavedProductCode = async (req, res) => {
     try {
-        const savedCodes = await SavedCode.find({}).populate("savedBy", "username").sort({ productCode: 1 });
+        const hasPagination = req.query.page !== undefined || req.query.limit !== undefined;
+        const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+        const limit = Math.max(1, parseInt(req.query.limit, 10) || 25);
+        const search = String(req.query.search || "").trim();
 
-        if (!savedCodes.length) {
-            return res.status(400).json({ message: "No saved product code found" })
+        const filter = {};
+        if (search) {
+            const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const regex = new RegExp(escaped, "i");
+            filter.$or = [{ productCode: regex }, { companyCode: regex }];
+        }
+
+        const totalItems = await SavedCode.countDocuments(filter);
+        const totalPages = Math.max(1, Math.ceil(totalItems / limit));
+        const safePage = Math.min(page, totalPages);
+
+        let query = SavedCode.find(filter)
+            .populate("savedBy", "username")
+            .sort({ productCode: 1 });
+
+        if (hasPagination) {
+            query = query.skip((safePage - 1) * limit).limit(limit);
+        }
+
+        const savedCodes = await query;
+
+        if (!hasPagination && !savedCodes.length) {
+            return res.status(400).json({ message: "No saved product code found" });
         }
 
         const codesWithSummary = await Promise.all(savedCodes.map(async (code) => {
@@ -83,6 +107,20 @@ export const getSavedProductCode = async (req, res) => {
                 voyageSummaries: Object.values(voyageSummaries)
             };
         }));
+
+        if (hasPagination) {
+            return res.status(200).json({
+                codes: codesWithSummary,
+                pagination: {
+                    currentPage: safePage,
+                    totalPages,
+                    totalItems,
+                    itemsPerPage: limit,
+                    hasNextPage: safePage < totalPages,
+                    hasPrevPage: safePage > 1,
+                },
+            });
+        }
 
         res.status(200).json(codesWithSummary);
 

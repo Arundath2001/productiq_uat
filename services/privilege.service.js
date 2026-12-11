@@ -18,16 +18,9 @@ const methodPermission = {
 
 export const resolveUserPrivilege = async (user) => {
   await seedPrivilegeSetup();
-  if (user?.privilege?._id) return user.privilege;
-  if (user?.privilege) return Privilege.findById(user.privilege).lean();
-
-  const legacyCode = user?.adminRoles?.[0];
-  if (!legacyCode) return null;
-  const privilege = await Privilege.findOne({ code: legacyCode, status: 0 }).lean();
-  if (privilege && user?._id) {
-    await User.updateOne({ _id: user._id }, { $set: { privilege: privilege._id } });
-  }
-  return privilege;
+  if (user?.privilege?._id) return user.privilege.status === 0 ? user.privilege : null;
+  if (user?.privilege) return Privilege.findOne({ _id: user.privilege, status: 0 }).lean();
+  return null;
 };
 
 const permissionObject = (permission) => ({
@@ -145,6 +138,7 @@ const apiMenuPaths = {
   "/api/printedqr": "/dashboard/allproduct",
   "/api/savedcode": "/dashboard/customercode",
   "/api/billoflading": "/dashboard/allbill",
+  "/api/container-cost": "/dashboard/container-cost",
   "/api/companycode": "/dashboard/clients",
   "/api/branch": "/dashboard/branches",
   "/api/goni": "/dashboard/packages",
@@ -166,6 +160,9 @@ const apiMenuPaths = {
 };
 
 export const resolveRequestMenuPath = (req) => {
+  if (req.baseUrl === "/api/voyage" && req.path === "/dashboard") return "/dashboard/air-dashboard";
+  if (req.baseUrl === "/api/sea-voyage" && req.path === "/dashboard") return "/dashboard/sea-dashboard";
+  if (req.baseUrl === "/api/branch" && req.path === "/all-admins") return "/dashboard/administrators";
   if (req.baseUrl !== "/api/auth") return apiMenuPaths[req.baseUrl] || null;
   const path = req.path || "";
   if (path === "/create-admin") return "/dashboard/administrators";
@@ -183,8 +180,12 @@ export const canPerformRequest = async (user, menuPath, method) => {
   if (!privilege) return false;
   if (privilege.superAdmin) return true;
 
-  const menu = await MainMenu.findOne({ path: menuPath, status: 0 }).select("_id").lean();
+  const menu = await MainMenu.findOne({ path: menuPath, status: 0 }).select("_id module").lean();
   if (!menu) return false;
+  const moduleEnabled = await PrivilegePermission.exists({
+    privilege: privilege._id, type: 1, module: menu.module, enabled: true,
+  });
+  if (!moduleEnabled) return false;
   const permission = await PrivilegePermission.findOne({
     privilege: privilege._id,
     type: 2,

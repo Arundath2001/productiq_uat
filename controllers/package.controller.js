@@ -1,5 +1,6 @@
 import Package from "../models/package.model.js";
 import UploadedProduct from "../models/uploadedProduct.model.js";
+import Goni from "../models/Goni.model.js";
 
 export const getPackagesByGoniAndVoyage = async (req, res) => {
     try {
@@ -130,22 +131,62 @@ export const getPackageDetails = async (req, res) => {
     try {
         const { packageId } = req.params;
 
-        console.log(packageId, "package iddddddddddddddddddddddd");
-
-
         if (!packageId) {
             return res.status(400).json({ message: "PackageId is required field!" });
         }
 
-        const packages = await Package.findById(packageId).populate('products', 'productCode sequenceNumber').populate('goniId', 'goniName');
+        const packageMeta = await Package.findById(packageId).select("products").lean();
 
-        if (!packages) {
+        if (!packageMeta) {
             return res.status(400).json({ message: "Package does not exist!" });
         }
 
+        const search = String(req.query.search || "").trim();
+        let productFilter = null;
+        if (search) {
+            const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const regex = new RegExp(escaped, "i");
+            const numericSearch = Number(search);
+            const searchQuery = !Number.isNaN(numericSearch)
+                ? { $or: [{ productCode: regex }, { sequenceNumber: numericSearch }] }
+                : { productCode: regex };
+
+            const matchingIds = await UploadedProduct.find({
+                _id: { $in: packageMeta.products || [] },
+                ...searchQuery,
+            }).distinct("_id");
+            productFilter = { _id: { $in: matchingIds } };
+        }
+
+        const totalItems = productFilter
+            ? productFilter._id.$in.length
+            : (packageMeta.products?.length || 0);
+        const hasPagination = req.query.page !== undefined || req.query.limit !== undefined;
+        const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+        const limit = Math.max(1, parseInt(req.query.limit, 10) || 25);
+        const totalPages = Math.max(1, Math.ceil(totalItems / limit));
+        const safePage = Math.min(page, totalPages);
+
+        const packages = await Package.findById(packageId)
+            .populate({
+                path: 'products',
+                select: 'productCode sequenceNumber weight',
+                ...(productFilter ? { match: productFilter } : {}),
+                ...(hasPagination ? { options: { skip: (safePage - 1) * limit, limit } } : {})
+            })
+            .populate('goniId', 'goniName');
+
         res.status(200).json({
             message: "Package fetched successfully",
-            package: packages
+            package: packages,
+            pagination: {
+                currentPage: hasPagination ? safePage : 1,
+                totalPages: hasPagination ? totalPages : 1,
+                totalItems,
+                itemsPerPage: hasPagination ? limit : totalItems,
+                hasNextPage: hasPagination ? safePage < totalPages : false,
+                hasPrevPage: hasPagination ? safePage > 1 : false,
+            }
         });
 
     } catch (error) {
@@ -153,6 +194,66 @@ export const getPackageDetails = async (req, res) => {
         res.status(500).json({ message: "Internal server error" });
     }
 }
+
+const fetchPaginatedPackages = async ({ voyageId, companyId, query }) => {
+    const goniFilter = companyId ? { companyId } : {};
+    const matchingGoniIds = await Goni.find(goniFilter).distinct("_id");
+    const filter = { voyageId, goniId: { $in: matchingGoniIds } };
+
+    const search = String(query.search || "").trim();
+    if (search) {
+        const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const regex = new RegExp(escaped, "i");
+        const goniIdsByName = await Goni.find({ ...goniFilter, goniName: regex }).distinct("_id");
+        const numericSearch = Number(search);
+        if (!Number.isNaN(numericSearch)) {
+            filter.$or = [
+                { goniId: { $in: goniIdsByName } },
+                { goniNumber: numericSearch },
+            ];
+        } else {
+            filter.goniId = { $in: goniIdsByName };
+        }
+    }
+
+    const allWeights = await Package.find(filter).select("packageWeight").lean();
+    const totalItems = allWeights.length;
+    const totalWeight = allWeights.reduce((sum, pkg) => sum + (Number(pkg.packageWeight) || 0), 0);
+
+    const hasPagination =
+        query.all !== "true" && (query.page !== undefined || query.limit !== undefined);
+    const page = Math.max(1, parseInt(query.page, 10) || 1);
+    const limit = Math.max(1, parseInt(query.limit, 10) || 25);
+    const totalPages = Math.max(1, Math.ceil(totalItems / limit));
+    const safePage = Math.min(page, totalPages);
+
+    let dbQuery = Package.find(filter)
+        .populate({
+            path: "goniId",
+            select: "goniName"
+        })
+        .select("goniNumber packageWeight")
+        .populate('products', 'productCode sequenceNumber trackingNumber');
+
+    if (hasPagination) {
+        dbQuery = dbQuery.skip((safePage - 1) * limit).limit(limit);
+    }
+
+    const packages = await dbQuery;
+
+    return {
+        packages,
+        totalWeight,
+        pagination: {
+            currentPage: hasPagination ? safePage : 1,
+            totalPages: hasPagination ? totalPages : 1,
+            totalItems,
+            itemsPerPage: hasPagination ? limit : totalItems,
+            hasNextPage: hasPagination ? safePage < totalPages : false,
+            hasPrevPage: hasPagination ? safePage > 1 : false,
+        }
+    };
+};
 
 export const packageDetailsByVoyageAndCompany = async (req, res) => {
     try {
@@ -162,19 +263,11 @@ export const packageDetailsByVoyageAndCompany = async (req, res) => {
             return res.status(400).json({ message: "voyageId and companyId are required!" });
         }
 
-        const packages = await Package.find({ voyageId })
-            .populate({
-                path: "goniId",
-                match: { companyId: companyId },
-                select: "goniName"
-            })
-            .select("goniNumber packageWeight").populate('products', 'productCode sequenceNumber trackingNumber');
-
-        const filteredPackages = packages.filter(pkg => pkg.goniId !== null);
+        const result = await fetchPaginatedPackages({ voyageId, companyId, query: req.query });
 
         res.status(200).json({
             message: "Packages fetched successfully",
-            packages: filteredPackages
+            ...result
         });
     } catch (error) {
         console.log("Error in packageDetailsByVoyageAndCompany controller", error.message);
@@ -263,22 +356,14 @@ export const packageDetailsByVoyage = async (req, res) => {
             return res.status(400).json({ message: "voyageId are required!" });
         }
 
-        const packages = await Package.find({ voyageId })
-            .populate({
-                path: "goniId",
-                // match: { companyId: companyId },
-                select: "goniName"
-            })
-            .select("goniNumber packageWeight").populate('products', 'productCode sequenceNumber trackingNumber');
-
-        const filteredPackages = packages.filter(pkg => pkg.goniId !== null);
+        const result = await fetchPaginatedPackages({ voyageId, query: req.query });
 
         res.status(200).json({
             message: "Packages fetched successfully",
-            packages: filteredPackages
+            ...result
         });
     } catch (error) {
-        console.log("Error in packageDetailsByVoyageAndCompany controller", error.message);
+        console.log("Error in packageDetailsByVoyage controller", error.message);
         res.status(500).json({ message: "Internal server error" });
     }
 };

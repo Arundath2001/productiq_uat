@@ -27,7 +27,7 @@ export const notification = async (req, res) => {
     try {
         const {
             message,
-            title = (process.env.APP_NAME || "Aswaq Forwarder"),
+            title = "Aswaq Forwarder",
             sendPushNotification = true,
             category = "normal",
             type = "manual",

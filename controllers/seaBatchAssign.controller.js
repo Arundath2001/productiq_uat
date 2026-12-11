@@ -396,7 +396,7 @@ export const getSeaBatchAssignCompanyData = async (req, res) => {
         if (!companyDetails) {
             return res.status(404).json({
                 success: false,
-                message: `Company ${companyDetails.companyCode} does not exist`
+                message: `Company ${companyCode} does not exist`
             })
         }
 
@@ -408,7 +408,7 @@ export const getSeaBatchAssignCompanyData = async (req, res) => {
 
         const totalCount = await SeaBatchAssign.countDocuments(filter);
 
-        const seaBatchAssignCompanyData = await SeaBatchAssign.find(filter).populate('seaBatchId', 'deliveryPaperNumber supplierName deliveryPaperImages productImages').populate('seaContainerId', 'containerNumber').populate('createdBy', 'username').limit(limit).skip(skip).lean();
+        const seaBatchAssignCompanyData = await SeaBatchAssign.find(filter).sort({ createdAt: -1, _id: -1 }).populate('seaBatchId', 'deliveryPaperNumber supplierName deliveryPaperImages productImages').populate('seaContainerId', 'containerNumber').populate('createdBy', 'username').limit(limit).skip(skip).lean();
 
         const totalPages = Math.ceil(totalCount / limit);
 

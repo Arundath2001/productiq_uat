@@ -407,31 +407,95 @@ export const getSeaBatchesByBranch = async (req, res) => {
     try {
         const { branchId } = req.params;
 
-        const status = req.query.status || 'active';
-        const page = parseInt(req.query.page) || 1;
-        const limit = parseInt(req.query.limit) || 10;
+        const page = Math.max(1, parseInt(req.query.page) || 1);
+        const limit = Math.max(1, parseInt(req.query.limit) || 50);
         const skip = (page - 1) * limit;
-        const searchQuery = req.query.search || "";
+        const searchQuery = String(req.query.search || "").trim();
+        const containerStateParam = String(req.query.containerState || "").trim();
+        const sortByParam = String(req.query.sortBy || "").trim();
+        const sortDir = String(req.query.sortByIn || "desc").toLowerCase() === "asc" ? 1 : -1;
+        const exportAll = req.query.exportAll === "true";
+        const fromDate = String(req.query.fromDate || "").trim();
+        const toDate = String(req.query.toDate || "").trim();
 
-        console.log(status);
+        const baseMatch = { branchId: new mongoose.Types.ObjectId(branchId) };
 
-        const filter = { branchId: new mongoose.Types.ObjectId(branchId) }
-
-        if (searchQuery) {
-            filter.$or = [
-                { seaBatchNumber: { $regex: searchQuery, $options: 'i' } },
-                { productCode: { $regex: searchQuery, $options: 'i' } },
-                { deliveryPaperNumber: { $regex: searchQuery, $options: 'i' } },
-                { companyCode: { $regex: searchQuery, $options: 'i' } },
-            ]
+        if (fromDate || toDate) {
+            const range = {};
+            if (fromDate) {
+                const start = new Date(`${fromDate}T00:00:00.000`);
+                if (!Number.isNaN(start.getTime())) range.$gte = start;
+            }
+            const endTarget = toDate || fromDate;
+            if (endTarget) {
+                const end = new Date(`${endTarget}T23:59:59.999`);
+                if (!Number.isNaN(end.getTime())) range.$lte = end;
+            }
+            if (Object.keys(range).length > 0) {
+                baseMatch.createdAt = range;
+            }
         }
 
-        const totalBatchCount = await SeaBatch.countDocuments(filter);
-        const totalBatchPages = Math.ceil(totalBatchCount / limit);
+        const postMatch = {};
 
+        if (searchQuery) {
+            postMatch.$or = [
+                { seaBatchNumber: { $regex: searchQuery, $options: "i" } },
+                { productCode: { $regex: searchQuery, $options: "i" } },
+                { deliveryPaperNumber: { $regex: searchQuery, $options: "i" } },
+                { companyCode: { $regex: searchQuery, $options: "i" } },
+                { supplierName: { $regex: searchQuery, $options: "i" } },
+                { itemName: { $regex: searchQuery, $options: "i" } },
+                { "voyageNumbers.seaVoyageNumber": { $regex: searchQuery, $options: "i" } },
+                { "seaContainers.seaContainerNumber": { $regex: searchQuery, $options: "i" } },
+            ];
+        }
 
-        const seaBatches = await SeaBatch.aggregate([
-            { $match: filter },
+        if (containerStateParam) {
+            const requestedStates = containerStateParam
+                .split(",")
+                .map((s) => Number(s.trim()))
+                .filter((n) => [1, 2, 3].includes(n));
+
+            const allowedStates = new Set();
+            for (const state of requestedStates) {
+                if (state === 1) {
+                    // 1 (Not Added): include unassigned (1) and partially assigned with remaining qty (2)
+                    allowedStates.add(1);
+                    allowedStates.add(2);
+                } else if (state === 2) {
+                    // 2 (Partially Added)
+                    allowedStates.add(2);
+                } else if (state === 3) {
+                    // 3 (Added / Fully Loaded)
+                    allowedStates.add(3);
+                }
+            }
+
+            if (allowedStates.size > 0) {
+                postMatch.containerState = { $in: Array.from(allowedStates) };
+            }
+        }
+
+        const sortFieldMap = {
+            createdAt: "createdAt",
+            productCode: "productCode",
+            deliveryPaperNumber: "deliveryPaperNumber",
+            supplierName: "supplierName",
+            assignmentStatusBadge: "remainingQty",
+            containerNumbersText: "seaContainers.0.seaContainerNumber",
+            voyageNumbersText: "voyageNumbers.0.seaVoyageNumber",
+            totalQuantity: "totalQuantity",
+            totalCBM: "totalCBM",
+            itemName: "itemName",
+        };
+        const mappedSortField = sortFieldMap[sortByParam];
+        const sortStage = mappedSortField
+            ? { [mappedSortField]: sortDir, createdAt: -1 }
+            : { createdAt: -1 };
+
+        const pipeline = [
+            { $match: baseMatch },
             {
                 $lookup: {
                     from: "seabatchassigns",
@@ -478,6 +542,51 @@ export const getSeaBatchesByBranch = async (req, res) => {
                             }
                         }
                     },
+                    containerAssignments: {
+                        $map: {
+                            input: "$assignments",
+                            as: "assign",
+                            in: {
+                                containerId: "$$assign.seaContainerId",
+                                quantityLoaded: "$$assign.quantityLoaded",
+                                containerNumber: {
+                                    $let: {
+                                        vars: {
+                                            matched: {
+                                                $arrayElemAt: [
+                                                    {
+                                                        $filter: {
+                                                            input: "$seacontainers",
+                                                            as: "c",
+                                                            cond: { $eq: ["$$c._id", "$$assign.seaContainerId"] }
+                                                        }
+                                                    },
+                                                    0
+                                                ]
+                                            }
+                                        },
+                                        in: "$$matched.containerNumber"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    assignedQuantity: {
+                        $sum: "$assignments.quantityLoaded"
+                    },
+                    loadedQty: {
+                        $cond: [
+                            { $gt: [{ $size: "$assignments" }, 0] },
+                            { $sum: "$assignments.quantityLoaded" },
+                            { $ifNull: ["$loadedQuantity", 0] }
+                        ]
+                    },
+                    hasContainer: {
+                        $or: [
+                            { $gt: [{ $size: "$seacontainers" }, 0] },
+                            { $gt: [{ $ifNull: ["$loadedQuantity", 0] }, 0] }
+                        ]
+                    },
                     totalCBM: {
                         $ifNull: [
                             "$totalCBM",
@@ -487,17 +596,90 @@ export const getSeaBatchesByBranch = async (req, res) => {
                 }
             },
             {
+                $addFields: {
+                    remainingQty: {
+                        $max: [
+                            0,
+                            { $subtract: [{ $ifNull: ["$totalQuantity", 0] }, "$loadedQty"] }
+                        ]
+                    }
+                }
+            },
+            {
+                $addFields: {
+                    containerState: {
+                        $switch: {
+                            branches: [
+                                {
+                                    case: {
+                                        $and: [
+                                            "$hasContainer",
+                                            { $gt: ["$remainingQty", 0] }
+                                        ]
+                                    },
+                                    then: 2
+                                },
+                                {
+                                    case: {
+                                        $eq: ["$loadingStatus", "partially-loaded"]
+                                    },
+                                    then: 2
+                                },
+                                {
+                                    case: {
+                                        $or: [
+                                            "$hasContainer",
+                                            { $eq: ["$loadingStatus", "fully-loaded"] }
+                                        ]
+                                    },
+                                    then: 3
+                                }
+                            ],
+                            default: 1
+                        }
+                    }
+                }
+            },
+            ...(Object.keys(postMatch).length > 0 ? [{ $match: postMatch }] : []),
+            {
                 $project: {
                     assignments: 0,
                     voyages: 0,
                     seacontainers: 0
                 }
             },
-            { $sort: { createdAt: -1 } },
-            // { $skip: skip },
-            // { $limit: limit }
+            { $sort: sortStage },
+        ];
+
+        if (exportAll) {
+            const seaBatches = await SeaBatch.aggregate(pipeline);
+            return res.status(200).json({
+                success: true,
+                message: "Batch and assignment details fetched successfully",
+                seaBatches,
+                pagination: {
+                    currentPage: 1,
+                    totalPages: 1,
+                    totalItems: seaBatches.length,
+                    hasNextPage: false,
+                    hasPrevPage: false
+                }
+            });
+        }
+
+        const aggregated = await SeaBatch.aggregate([
+            ...pipeline,
+            {
+                $facet: {
+                    metadata: [{ $count: "total" }],
+                    data: [{ $skip: skip }, { $limit: limit }]
+                }
+            }
         ]);
 
+        const totalBatchCount = aggregated[0]?.metadata?.[0]?.total || 0;
+        const seaBatches = aggregated[0]?.data || [];
+        const totalBatchPages = Math.max(1, Math.ceil(totalBatchCount / limit));
 
         res.status(200).json({
             success: true,

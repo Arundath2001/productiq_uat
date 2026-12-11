@@ -1,4 +1,5 @@
 import Goni from "../models/Goni.model.js";
+import Company from "../models/company.model.js";
 
 export const createGoni = async (req, res) => {
     try {
@@ -37,11 +38,48 @@ export const createGoni = async (req, res) => {
 export const getGoniDetails = async (req, res) => {
     try {
         const { branchId } = req.params;
-        console.log(branchId);
+        const search = String(req.query.search || "").trim();
+        const hasPagination = req.query.page !== undefined || req.query.limit !== undefined;
+        const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+        const limit = Math.max(1, parseInt(req.query.limit, 10) || 25);
 
-        const gonies = await Goni.find({ branchId }).populate('createdBy', 'username').populate('companyId', 'companyCode');
+        const filter = { branchId };
+        if (search) {
+            const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const regex = new RegExp(escaped, "i");
+            const matchingCompanyIds = await Company.find({ companyCode: regex }).distinct("_id");
+            filter.$or = [
+                { goniName: regex },
+                { companyId: { $in: matchingCompanyIds } },
+            ];
+        }
 
-        res.status(200).json({ message: "Goni fetched successfully", gonies });
+        const totalItems = await Goni.countDocuments(filter);
+        const totalPages = Math.max(1, Math.ceil(totalItems / limit));
+        const safePage = Math.min(page, totalPages);
+
+        let query = Goni.find(filter)
+            .populate('createdBy', 'username')
+            .populate('companyId', 'companyCode');
+
+        if (hasPagination) {
+            query = query.skip((safePage - 1) * limit).limit(limit);
+        }
+
+        const gonies = await query;
+
+        res.status(200).json({
+            message: "Goni fetched successfully",
+            gonies,
+            pagination: {
+                currentPage: hasPagination ? safePage : 1,
+                totalPages: hasPagination ? totalPages : 1,
+                totalItems,
+                itemsPerPage: hasPagination ? limit : totalItems,
+                hasNextPage: hasPagination ? safePage < totalPages : false,
+                hasPrevPage: hasPagination ? safePage > 1 : false,
+            }
+        });
     } catch (error) {
         console.log("Error in getGoniDetails controller", error.message);
         res.status(500).json({ message: "Internal server error" });

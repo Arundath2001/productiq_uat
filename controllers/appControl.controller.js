@@ -46,7 +46,7 @@ export const getAppVersion = async (req, res) => {
 };
 
 const isSuperAdmin = (user) => {
-    return Array.isArray(user?.adminRoles) && user.adminRoles.includes("superadmin");
+    return Boolean(user?.privilege?.superAdmin || user?.privilege?.code === "superadmin");
 };
 
 const getFileUrl = (req, filename) => {

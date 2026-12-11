@@ -1,8 +1,7 @@
 import UserActivity from "../models/userActivity.model.js";
 
 const isSuperAdmin = (user) =>
-    Array.isArray(user?.adminRoles) &&
-    user.adminRoles.some(role => role?.trim().toLowerCase() === "superadmin");
+    Boolean(user?.privilege?.superAdmin || user?.privilege?.code === "superadmin");
 
 export const getUserActivities = async (req, res) => {
     try {
@@ -11,7 +10,7 @@ export const getUserActivities = async (req, res) => {
         }
 
         const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
-        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100);
+        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 500);
         const skip = (page - 1) * limit;
         const search = req.query.search?.trim();
         const moduleName = req.query.module?.trim();
@@ -56,7 +55,11 @@ export const getUserActivities = async (req, res) => {
 
         const [activities, totalItems, summaryResult, modules, actions] = await Promise.all([
             UserActivity.find(filter)
-                .populate("actor", "username role adminRoles")
+                .populate({
+                    path: "actor",
+                    select: "username role privilege",
+                    populate: { path: "privilege", select: "name code" }
+                })
                 .populate("branchId", "branchName")
                 .sort({ createdAt: -1 })
                 .skip(skip)

@@ -11,6 +11,7 @@ const modules = [
 ];
 
 const menus = [
+  { name: "Dashboard", code: "sea-dashboard", path: "/dashboard/sea-dashboard", icon: "LayoutDashboard", module: "sea-cargo", order: 5 },
   { name: "Analytics", code: "analytics", path: "/dashboard/analytics", icon: "BarChart3", module: "administration", order: 5 },
   { name: "Branches", code: "branches", path: "/dashboard/branches", icon: "LayoutDashboard", module: "administration", order: 10 },
   { name: "Administrators", code: "administrators", path: "/dashboard/administrators", icon: "Users", module: "administration", order: 20 },
@@ -20,6 +21,7 @@ const menus = [
   { name: "User Activity", code: "user-activities", path: "/dashboard/user-activities", icon: "Activity", module: "administration", order: 60 },
   { name: "Rules", code: "rules", path: "/dashboard/rules", icon: "ShieldCheck", module: "administration", order: 70 },
 
+  { name: "Dashboard", code: "air-dashboard", path: "/dashboard/air-dashboard", icon: "LayoutDashboard", module: "air-cargo", order: 5 },
   { name: "Air Voyages", code: "air-voyages", path: "/dashboard/voyage", icon: "PlaneTakeoff", module: "air-cargo", order: 10 },
   { name: "Completed Voyages", code: "completed-air-voyages", path: "/dashboard/completed", icon: "CheckCircle", module: "air-cargo", order: 20 },
   { name: "Track Product", code: "track-product", path: "/dashboard/trackproduct", icon: "Truck", module: "air-cargo", order: 30 },
@@ -35,15 +37,16 @@ const menus = [
   { name: "Received Data", code: "received-data", path: "/dashboard/received-data", icon: "File", module: "sea-cargo", order: 40 },
   { name: "Product Type", code: "product-type", path: "/dashboard/product-type", icon: "PackageCheck", module: "sea-cargo", order: 50 },
   { name: "Bill of Lading (BL)", code: "bill-of-lading", path: "/dashboard/allbill", icon: "FileText", module: "sea-cargo", order: 60 },
+  { name: "Container Cost", code: "container-cost", path: "/dashboard/container-cost", icon: "FileSpreadsheet", module: "sea-cargo", order: 70 },
 ];
 
 const privilegeMenus = {
   superadmin: ["analytics", "branches", "administrators", "clients", "customer-code", "app-images", "user-activities", "rules"],
-  air_cargo_admin: ["air-voyages", "completed-air-voyages", "track-product", "all-product-qr", "employees", "clients", "customer-code", "packing-list", "airlines", "airports"],
-  ship_cargo_admin: ["sea-voyages", "completed-sea-voyages", "shipping-lines", "received-data", "product-type", "bill-of-lading"],
+  air_cargo_admin: ["air-dashboard", "air-voyages", "completed-air-voyages", "track-product", "all-product-qr", "employees", "clients", "customer-code", "packing-list", "airlines", "airports"],
+  ship_cargo_admin: ["sea-dashboard", "sea-voyages", "completed-sea-voyages", "shipping-lines", "received-data", "product-type", "bill-of-lading", "container-cost"],
   approve: ["clients", "customer-code"],
   bl: ["bill-of-lading"],
-  invoice: ["bill-of-lading"],
+  invoice: ["bill-of-lading", "container-cost"],
   shipment: ["air-voyages", "completed-air-voyages"],
 };
 
@@ -142,21 +145,6 @@ export const seedPrivilegeSetup = async () => {
       }
     }
     if (operations.length) await PrivilegePermission.bulkWrite(operations);
-
-    const usersWithoutPrivilege = await User.find({
-      $or: [{ privilege: null }, { privilege: { $exists: false } }],
-      "adminRoles.0": { $exists: true },
-    }).select("_id adminRoles").lean();
-    const userUpdates = usersWithoutPrivilege
-      .map((user) => ({ user, privilege: privilegeByCode[user.adminRoles[0]] }))
-      .filter(({ privilege }) => Boolean(privilege))
-      .map(({ user, privilege }) => ({
-        updateOne: {
-          filter: { _id: user._id },
-          update: { $set: { privilege: privilege._id } },
-        },
-      }));
-    if (userUpdates.length) await User.bulkWrite(userUpdates);
   })().catch((error) => {
     seedPromise = null;
     throw error;

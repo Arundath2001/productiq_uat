@@ -15,7 +15,6 @@ const publicUser = (user, privilege) => ({
   username: user.username,
   companyCode: user.companyCode,
   role: user.role,
-  adminRoles: user.adminRoles,
   position: user.position,
   phoneNumber: user.phoneNumber,
   email: user.email,

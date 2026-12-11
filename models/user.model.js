@@ -24,17 +24,6 @@ const userSchema = mongoose.Schema({
         required: true,
         enum: ['employee', 'client', 'admin']
     },
-    adminRoles: {
-        type: [String],
-        default: [],
-        validate: {
-            validator: function (roles) {
-                const validAdminRoles = ['bl', 'invoice', 'approve', 'shipment', "superadmin", "air_cargo_admin", "ship_cargo_admin"];
-                return roles.every(role => validAdminRoles.includes(role));
-            },
-            message: 'Invalid admin role specified'
-        }
-    },
     privilege: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Privilege",
@@ -112,11 +101,7 @@ const userSchema = mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: "Branch",
         required: function () {
-            return this.role === 'employee' ||
-                (this.adminRoles && (
-                    this.adminRoles.includes('air_cargo_admin') ||
-                    this.adminRoles.includes('ship_cargo_admin')
-                ));
+            return this.role === 'employee';
         }
     },
     accessibleBranches: [{
@@ -177,17 +162,10 @@ const userSchema = mongoose.Schema({
 });
 
 userSchema.index({ role: 1 });
-userSchema.index({ adminRoles: 1 });
+userSchema.index({ privilege: 1 });
 userSchema.index({ approvalStatus: 1 });
 userSchema.index({ countryCode: 1 });
 userSchema.index({ branchId: 1 });
-
-userSchema.pre("save", async function () {
-    if (this.privilege || !Array.isArray(this.adminRoles) || !this.adminRoles.length) return;
-    const Privilege = mongoose.model("Privilege");
-    const privilege = await Privilege.findOne({ code: this.adminRoles[0], status: 0 }).select("_id").lean();
-    if (privilege) this.privilege = privilege._id;
-});
 
 userSchema.virtual('needsApproval').get(function () {
     return this.role === 'client' && this.approvalStatus === 'pending';
@@ -200,38 +178,6 @@ userSchema.virtual('isApproved').get(function () {
 userSchema.virtual('isRejected').get(function () {
     return this.approvalStatus === 'rejected';
 });
-
-userSchema.methods.hasAdminRole = function (adminRole) {
-    return this.adminRoles.includes(adminRole);
-};
-
-userSchema.methods.hasAnyAdminRole = function (adminRoles) {
-    return adminRoles.some(role => this.adminRoles.includes(role));
-};
-
-userSchema.methods.addAdminRole = function (adminRole) {
-    if (!this.adminRoles.includes(adminRole)) {
-        this.adminRoles.push(adminRole);
-    }
-};
-
-userSchema.methods.removeAdminRole = function (adminRole) {
-    this.adminRoles = this.adminRoles.filter(role => role !== adminRole);
-};
-
-userSchema.methods.canAccess = function (feature) {
-    const adminRoles = ['superadmin', 'shipadmin', 'airadmin'];
-
-    if (!adminRoles.includes(this.role)) {
-        return false;
-    }
-
-    if (this.role === 'superadmin') {
-        return true;
-    }
-
-    return this.adminRoles.includes(feature);
-};
 
 userSchema.methods.belongsToBranch = function (branchId) {
     return this.branchId && this.branchId.toString() === branchId.toString();

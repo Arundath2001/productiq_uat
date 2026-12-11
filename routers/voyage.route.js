@@ -1,10 +1,13 @@
 import express from "express";
 import { closeVoyage, createVoyage, deleteVoyage, deleteVoyageData, exportVoyageData, getAllPendingCompaniesSummary, getAllVoyageProducts, getAllVoyagesByBranch, getCompaniesSummaryByVoyage, getCompanyCodeVoyage, getCompanyDetailsByVoyage, getCompanyDetailsByVoyageId, getCompanyDetailsByVoyageV2, getCompletedCompaniesSummaryByVoyage, getCompletedCompaniesSummaryByVoyageV2, getCompletedCompanyDetailsByVoyage, getCompletedVoyages, getCompletedVoyagesByBranch, getCompletedVoyagesByCompany, getCompletedVoyagesByCompanyAndBranch, getPendingVoyageDetails, getPendingVoyages, getPendingVoyagesByBranch, getProductDetails, getUploadedProductDetails, getVoyage, getVoyageByCompany, getVoyageByCompanyAndBranch, getVoyageDetailsByBranch, getVoyageNumber, getVoyages, updateCompletedVoyageStatus, updateProduct, uploadVoyage, uploadVoyageV2 } from "../controllers/voyage.controller.js";
+import { getAirDashboard } from "../controllers/airDashboard.controller.js";
 import { protectRoute } from "../middleware/auth.middleware.js";
 import upload from "../lib/multer.js";
 import { uploadAirCargoImages } from "../lib/multerNew.js";
 
 const router = express.Router();
+
+router.get("/dashboard", protectRoute, getAirDashboard);
 
 router.post("/create", protectRoute, createVoyage);
 

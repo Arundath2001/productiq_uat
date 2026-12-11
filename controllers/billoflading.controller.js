@@ -65,7 +65,7 @@ const buildManifestWorkbook = async (bills) => {
 
     worksheet.mergeCells("A3:C4");
     const companyCell = worksheet.getCell("A3");
-    companyCell.value = ((process.env.APP_NAME || "Aswaq Forwarder").toUpperCase() + " SEA\n") + "SHIPPING LINES AGENTS CO. L.L.C";
+    companyCell.value = "ASWAQ FORWARDER SEA\nSHIPPING LINES AGENTS CO. L.L.C";
     companyCell.font = manifestFont;
     companyCell.alignment = { wrapText: true, vertical: "top" };
 
@@ -198,9 +198,27 @@ export const saveBillOFLading = async (req, res) => {
 
 export const getAllBills = async (req, res) => {
     try {
-        const branchId = req.user?.branchId;
-        const bills = await BillOfLading.find({ branchId }).populate('branchId', 'branchName address');
-        res.status(200).json(bills);
+        const branchId = req.user?.branchId?._id || req.user?.branchId;
+        if (!branchId) return res.status(400).json({ message: "Branch is required" });
+        const page = Number(req.query.page ?? 1);
+        const limit = Number(req.query.limit ?? 25);
+        if (!Number.isSafeInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 500) {
+            return res.status(400).json({ message: "Invalid page or limit (maximum 500)" });
+        }
+        if (req.query.search !== undefined && typeof req.query.search !== "string") {
+            return res.status(400).json({ message: "Search must be text" });
+        }
+        const search = (req.query.search || "").trim().slice(0, 200);
+        const filter = { branchId };
+        if (search) filter.billNo = { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
+        const totalItems = await BillOfLading.countDocuments(filter);
+        const totalPages = Math.ceil(totalItems / limit);
+        const currentPage = Math.min(page, Math.max(1, totalPages));
+        const bills = await BillOfLading.find(filter)
+            .sort({ createdAt: -1, _id: -1 })
+            .skip((currentPage - 1) * limit).limit(limit)
+            .populate('branchId', 'branchName address').lean();
+        res.status(200).json({ bills, pagination: { currentPage, totalPages, totalItems, itemsPerPage: limit } });
     } catch (error) {
         console.error("Error fetching Bills of Lading:", error);
         res.status(500).json({ message: "Error fetching Bills of Lading", error: error.message });
@@ -210,7 +228,7 @@ export const getAllBills = async (req, res) => {
 export const getBillById = async (req, res) => {
     try {
         const { id } = req.params;
-        const bill = await BillOfLading.findById(id).populate('branchId', 'branchName address');
+        const bill = await BillOfLading.findOne({ _id: id, branchId: req.user.branchId?._id || req.user.branchId }).populate('branchId', 'branchName address');
 
         if (!bill) {
             return res.status(404).json({ message: "Bill of Lading not found" });
@@ -280,7 +298,7 @@ export const downloadManifest = async (req, res) => {
         const workbook = await buildManifestWorkbook(bills);
         const excelData = await workbook.xlsx.writeBuffer();
         const filename = billIds ? "manifests.xlsx" : "manifest.xlsx";
-
+        
         res.set({
             'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Content-Disposition': `attachment; filename="${filename}"`,

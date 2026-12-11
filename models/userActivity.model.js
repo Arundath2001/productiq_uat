@@ -9,7 +9,8 @@ const userActivitySchema = mongoose.Schema({
     actorSnapshot: {
         username: { type: String, default: "System" },
         role: { type: String, default: "system" },
-        adminRoles: { type: [String], default: [] }
+        privilegeName: { type: String, default: null },
+        privilegeCode: { type: String, default: null }
     },
     action: {
         type: String,

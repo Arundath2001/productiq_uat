@@ -11,7 +11,7 @@ const notificationSchema = mongoose.Schema({
         type: String,
         required: true,
         trim: true,
-        default: (process.env.APP_NAME || "Aswaq Forwarder"),
+        default: "Aswaq Forwarder",
     },
     message: {
         type: String,

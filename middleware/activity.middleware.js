@@ -25,6 +25,7 @@ const routeModules = {
     "/api/app": "app_content",
     "/api/package": "package_management",
     "/api/billoflading": "bill_of_lading",
+    "/api/container-cost": "container_cost",
     "/api/notification": "notification",
     "/api/goni": "goni_management",
     "/api/line": "shipping_line",
