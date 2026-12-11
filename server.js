@@ -73,9 +73,8 @@ const __dirname = path.resolve();
 const allowedOrigins = [
   "http://localhost:5173",
   "http://localhost:5174",
-  "https://aswaqforwarder.com",
+  "https://uat.aswaqforwarder.com",
   "https://productiq-web.onrender.com",
-  "https://www.aswaqforwarder.com",
   "http://localhost:8081"
 ];
 
