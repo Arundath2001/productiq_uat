@@ -176,6 +176,7 @@ export const resolveRequestMenuPath = (req) => {
 
 export const canPerformRequest = async (user, menuPath, method) => {
   if (!menuPath) return true;
+  if (user?.role === "employee" || user?.role === "client") return true;
   const privilege = await resolveUserPrivilege(user);
   if (!privilege) return false;
   if (privilege.superAdmin) return true;
