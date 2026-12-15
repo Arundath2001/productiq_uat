@@ -34,9 +34,6 @@ export function summarizeVoyages(voyages) {
 }
 
 export const getSeaDashboard = async (req, res) => {
-    if (req.user?.privilege?.code !== "ship_cargo_admin" && !req.user?.privilege?.superAdmin) {
-        return res.status(403).json({ message: "Sea cargo admin access is required" });
-    }
     const userBranch = req.user.branchId?._id || req.user.branchId;
     if (!mongoose.isValidObjectId(userBranch)) {
         return res.status(400).json({ message: "A branch is required for the dashboard" });

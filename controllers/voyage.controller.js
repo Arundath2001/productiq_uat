@@ -726,6 +726,7 @@ export const exportVoyageData = async (req, res) => {
                 pkg.products.forEach(prodId => {
                     const idStr = prodId._id ? prodId._id.toString() : prodId.toString();
                     productPackageMap[idStr] = {
+                        packageId: pkg._id.toString(),
                         goniName,
                         goniNumber,
                         goniCompanyCode: companyCode,
@@ -741,6 +742,7 @@ export const exportVoyageData = async (req, res) => {
             const pObj = product.toObject ? product.toObject() : product;
             return {
                 ...pObj,
+                packageId: pkgInfo.packageId || null,
                 goniName: pkgInfo.goniName || "",
                 goniNumber: pkgInfo.goniNumber || null,
                 goniCompanyCode: pkgInfo.goniCompanyCode || "",
