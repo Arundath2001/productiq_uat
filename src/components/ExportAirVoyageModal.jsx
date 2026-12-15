@@ -86,7 +86,7 @@ const ExportAirVoyageModal = ({ onClose, onConfirm, currentVoyageInfo, isExporti
       return toast.error("ETA is required");
     }
     if (!exportData.landingAirportId) {
-      return toast.error("Landing airport is required");
+      return toast.error("Landing destination is required");
     }
     onConfirm(exportData.eta, exportData.landingAirportId, exportData.airlineId);
   };
@@ -117,8 +117,8 @@ const ExportAirVoyageModal = ({ onClose, onConfirm, currentVoyageInfo, isExporti
         />
 
         <SearchableDropdown
-          label="Landing Airport"
-          placeholder="Select Airport"
+          label="Landing Destination"
+          placeholder="Select Landing Destination"
           options={airportOptions}
           onSelect={handleAirportSelect}
           value={selectedAirportOption}

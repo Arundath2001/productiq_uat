@@ -562,10 +562,13 @@ export const exportVoyageData = async (data, voyageName = null, voyageId = null,
 
         const allGonies = new Set();
         data.forEach(item => {
-            if (item.goniNumber != null) allGonies.add(item.goniNumber.toString());
-            if (item.goniName) allGonies.add(item.goniName.toString());
+            if (item.packageId) {
+                allGonies.add(String(item.packageId));
+            } else if (item.goniNumber != null || item.goniName) {
+                allGonies.add(`${item.goniCompanyCode || ""}|${item.goniName || ""}|${item.goniNumber ?? ""}`);
+            }
         });
-        const totalPkgCount = allGonies.size || data.length;
+        const totalPkgCount = allGonies.size;
 
         const totalPkgRow = worksheet.addRow([]);
         const totalPkgRowNum = totalPkgRow.number;

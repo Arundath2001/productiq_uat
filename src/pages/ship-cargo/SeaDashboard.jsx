@@ -62,8 +62,8 @@ export default function SeaDashboard() {
     plotOptions: { bar: { distributed: true, columnWidth: "21%", borderRadius: 5, borderRadiusApplication: "end" } },
     dataLabels: { enabled: false }, legend: { show: false },
     grid: { borderColor: "#f0f2f6", strokeDashArray: 2 },
-    xaxis: { categories: records.map((voyage) => [voyage.number, voyage.line]), axisBorder: { show: false }, axisTicks: { show: false }, labels: { style: { fontSize: "11px" } } },
-    yaxis: { tickAmount: 4, labels: { formatter: format, style: { fontSize: "10px" } } },
+    xaxis: { categories: records.map((voyage) => [voyage.number, voyage.line]), axisBorder: { show: false }, axisTicks: { show: false }, labels: { style: { fontSize: "12px" } } },
+    yaxis: { tickAmount: 4, labels: { formatter: format, style: { fontSize: "12px" } } },
     tooltip: { y: { formatter: (value) => `${format(value)} ${metric.toLowerCase()}` } },
     noData: { text: "No voyages for this reporting period" },
   };

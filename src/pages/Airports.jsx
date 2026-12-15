@@ -82,7 +82,7 @@ const Airports = () => {
     if (airports.length === 0) {
       return (
         <div className="flex justify-center items-center h-[50vh] text-gray-500">
-          No airports found. Create one to get started.
+          No landing destinations found. Create one to get started.
         </div>
       );
     }
@@ -105,7 +105,7 @@ const Airports = () => {
                 type="button"
                 onClick={() => handleEditAirport(airport)}
                 className="rounded-xl border px-2.5 py-2 cursor-pointer text-gray-700 hover:text-black"
-                title="Edit Airport"
+                title="Edit Landing Destination"
               >
                 <Edit className="size-4" />
               </button>
@@ -114,7 +114,7 @@ const Airports = () => {
                 type="button"
                 onClick={() => handleShowDeleteConfirm(airport._id, airport.airportName)}
                 className="rounded-xl border px-2.5 py-2 cursor-pointer text-gray-700 hover:text-red-500"
-                title="Delete Airport"
+                title="Delete Landing Destination"
               >
                 <Trash2 className="size-4" />
               </button>
@@ -129,12 +129,12 @@ const Airports = () => {
     <div>
       <div>
         <PageHeader
-          mainHead="Airports Management"
+          mainHead="Landing Destination"
           subText={`${paginationData.totalItems || airports.length} ${
-            (paginationData.totalItems || airports.length) === 1 ? "airport" : "airports"
+            (paginationData.totalItems || airports.length) === 1 ? "destination" : "destinations"
           } found`}
           onCreate={handleCreateAirport}
-          createButtonText="Create Airport"
+          createButtonText="Create Destination"
         />
       </div>
       
@@ -160,7 +160,7 @@ const Airports = () => {
       {showDeleteConfirm && (
         <div className="fixed inset-0 flex items-center justify-center bg-[#B9B9B969] bg-opacity-50 z-50">
           <ConfirmAlert
-            alertInfo={`Do you want to delete the airport "${selectedAirportName}"?`}
+            alertInfo={`Do you want to delete the landing destination "${selectedAirportName}"?`}
             handleClose={() => setShowDeleteConfirm(false)}
             handleSubmit={handleDeleteAirport}
             isDeleting={isDeleting}

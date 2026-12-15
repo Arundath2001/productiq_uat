@@ -35,7 +35,7 @@ const CreateAirportForm = ({ onCreateAirport, onUpdateAirport, setShowCreateAirp
         e.preventDefault();
 
         if (!formData.airportName.trim()) {
-            setError("Airport name is required");
+            setError("Landing destination name is required");
             return;
         }
 
@@ -64,24 +64,24 @@ const CreateAirportForm = ({ onCreateAirport, onUpdateAirport, setShowCreateAirp
 
                 <div className="mb-6">
                     <h2 className="text-xl font-semibold text-gray-800">
-                        {initialData ? "Edit Airport" : "Create New Airport"}
+                        {initialData ? "Edit Landing Destination" : "Create New Landing Destination"}
                     </h2>
                     <p className="text-sm text-gray-500 mt-1">
-                        {initialData ? "Update the details of the airport" : "Add a new airport"}
+                        {initialData ? "Update the details of the landing destination" : "Add a new landing destination"}
                     </p>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                            Airport Name
+                            Landing Destination Name
                         </label>
                         <input
                             type="text"
                             name="airportName"
                             value={formData.airportName}
                             onChange={handleInputChange}
-                            placeholder="Enter airport name"
+                            placeholder="Enter landing destination name"
                             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                         />
                         {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
@@ -103,7 +103,7 @@ const CreateAirportForm = ({ onCreateAirport, onUpdateAirport, setShowCreateAirp
                             {(isCreating || isUpdating) ? (
                                 <Loader size={16} className="animate-spin" />
                             ) : (
-                                initialData ? "Update Airport" : "Create Airport"
+                                initialData ? "Update Destination" : "Create Destination"
                             )}
                         </button>
                     </div>

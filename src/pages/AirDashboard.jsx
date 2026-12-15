@@ -77,9 +77,9 @@ export default function AirDashboard() {
       categories: records.map((voyage) => voyage.number),
       axisBorder: { show: false },
       axisTicks: { show: false },
-      labels: { style: { fontSize: "11px" } },
+      labels: { style: { fontSize: "12px" } },
     },
-    yaxis: { tickAmount: 4, labels: { formatter: format, style: { fontSize: "10px" } } },
+    yaxis: { tickAmount: 4, labels: { formatter: format, style: { fontSize: "12px" } } },
     tooltip: {
       y: {
         formatter: (value) =>
